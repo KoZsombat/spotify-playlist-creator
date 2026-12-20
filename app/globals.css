@@ -33,10 +33,9 @@
   --info: #68a4f3;
 
   /* Type: system stack only, no remote fonts */
-  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-code: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas,
-    monospace;
+  --font-body:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-code: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
 
   /* Scale: 4px base; spacing 1=4, 2=8, 3=12, 4=16, 6=24, 8=32, 12=48, 16=64, 24=96 */
   --space-unit: 4px;

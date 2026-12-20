@@ -63,9 +63,7 @@ export default async function PlaylistsPage() {
         <div className="flex items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Created with Crate</h2>
-            <p className="text-xs text-muted">
-              Every playlist this app created on your account.
-            </p>
+            <p className="text-xs text-muted">Every playlist this app created on your account.</p>
           </div>
           <span className="shrink-0 text-xs text-muted">
             {creations.length} {creations.length === 1 ? "playlist" : "playlists"}

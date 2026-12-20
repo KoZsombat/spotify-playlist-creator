@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  LayoutDashboard,
-  ListMusic,
-  Plus,
-} from "lucide-react";
+import { LayoutDashboard, ListMusic, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SignOutButton } from "./sign-out-button";
@@ -39,7 +35,6 @@ export function TopNav({ user }: { user: NavUser }) {
               className="flex h-11 items-center gap-2.5 rounded-control"
               aria-label="Crate dashboard"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo.svg" alt="" width={32} height={32} className="size-8" />
               <span className="text-base font-semibold tracking-tight">Crate</span>
             </Link>
@@ -71,7 +66,6 @@ export function TopNav({ user }: { user: NavUser }) {
               <p className="text-xs leading-tight text-muted">{user.email}</p>
             </div>
             {user.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={user.image}
                 alt=""
@@ -106,9 +100,7 @@ export function TopNav({ user }: { user: NavUser }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-control text-xs font-medium transition-colors duration-150 motion-reduce:transition-none ${
-                active
-                  ? "bg-surface-2 text-main"
-                  : "text-muted hover:bg-surface-2 hover:text-fg"
+                active ? "bg-surface-2 text-main" : "text-muted hover:bg-surface-2 hover:text-fg"
               }`}
             >
               <item.icon className="size-5" aria-hidden="true" />

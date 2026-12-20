@@ -13,11 +13,7 @@ const searchCache = new Map<string, { expires: number; tracks: SpotifyTrack[] }>
  * would otherwise re-run dozens of identical searches against a small dev-mode
  * quota. Results are cached for a few minutes.
  */
-async function cachedSearch(
-  market: string,
-  query: string,
-  limit: number,
-): Promise<SpotifyTrack[]> {
+async function cachedSearch(market: string, query: string, limit: number): Promise<SpotifyTrack[]> {
   const key = `${market}|${limit}|${query}`;
   const hit = searchCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.tracks;

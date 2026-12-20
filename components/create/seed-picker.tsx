@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  ArrowLeft,
-  Heart,
-  ListMusic,
-  Loader2,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Heart, ListMusic, Loader2, Plus, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PlayTrackButton } from "@/components/track-player";
 import { api } from "@/lib/client-utils";
@@ -70,9 +62,7 @@ export function SeedPicker({
   const [searching, setSearching] = useState(false);
   const [mode, setMode] = useState<Mode>("search");
   const [sourceTracks, setSourceTracks] = useState<TrackDTO[]>([]);
-  const [libraryPlaylists, setLibraryPlaylists] = useState<
-    PlaylistSummaryDTO[] | null
-  >(null);
+  const [libraryPlaylists, setLibraryPlaylists] = useState<PlaylistSummaryDTO[] | null>(null);
   const [selectedPlaylist, setSelectedPlaylist] = useState("");
   const [loadingSource, setLoadingSource] = useState(false);
   const [error, setError] = useState<PickerError | null>(null);
@@ -161,9 +151,7 @@ export function SeedPicker({
     if (libraryPlaylists && !force) return;
     setLoadingSource(true);
     try {
-      const data = await api<{ playlists: PlaylistSummaryDTO[] }>(
-        "/api/library/playlists",
-      );
+      const data = await api<{ playlists: PlaylistSummaryDTO[] }>("/api/library/playlists");
       setLibraryPlaylists(data.playlists);
     } catch (cause) {
       setError({
@@ -232,7 +220,6 @@ export function SeedPicker({
     >
       <div className="size-10 shrink-0 overflow-hidden rounded-control bg-surface-3">
         {track.albumImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={track.albumImage}
             alt=""
@@ -278,8 +265,7 @@ export function SeedPicker({
         </div>
         {seeds.length === 0 ? (
           <p className="rounded-panel bg-surface px-4 py-3 text-xs leading-relaxed text-muted">
-            Optional. Add tracks you already want in the mix and the engine builds
-            around them.
+            Optional. Add tracks you already want in the mix and the engine builds around them.
           </p>
         ) : (
           <ul className="space-y-1">
@@ -290,7 +276,6 @@ export function SeedPicker({
               >
                 <div className="size-10 shrink-0 overflow-hidden rounded-control bg-surface-3">
                   {track.albumImage ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={track.albumImage}
                       alt=""
@@ -333,9 +318,7 @@ export function SeedPicker({
               aria-pressed={active}
               onClick={() => selectMode(option)}
               className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none sm:flex-row sm:gap-1.5 sm:px-2 ${
-                active
-                  ? "bg-surface-3 text-fg"
-                  : "text-muted hover:bg-surface-2 hover:text-fg"
+                active ? "bg-surface-3 text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"
               }`}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -473,12 +456,9 @@ export function SeedPicker({
                 }}
                 className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none"
               >
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {playlist.name}
-                </span>
+                <span className="min-w-0 flex-1 truncate font-medium">{playlist.name}</span>
                 <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
-                  {playlist.trackCount}{" "}
-                  {playlist.trackCount === 1 ? "track" : "tracks"}
+                  {playlist.trackCount} {playlist.trackCount === 1 ? "track" : "tracks"}
                 </span>
               </button>
             ))}

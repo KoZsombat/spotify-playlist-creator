@@ -23,7 +23,6 @@ export function PlaylistCard({
     >
       <div className="size-12 shrink-0 overflow-hidden rounded-control bg-surface-3">
         {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={image}
             alt=""

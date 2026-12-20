@@ -100,7 +100,6 @@ export function PlaylistEditor({ playlist }: { playlist: PlaylistDetailDTO }) {
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end">
         <div className="size-28 shrink-0 overflow-hidden rounded-panel bg-surface-2 sm:size-40">
           {playlist.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={playlist.image}
               alt=""
@@ -160,8 +159,8 @@ export function PlaylistEditor({ playlist }: { playlist: PlaylistDetailDTO }) {
             className="rounded-panel bg-surface-2 p-4"
           >
             <p className="text-sm leading-relaxed text-fg">
-              Remove this playlist from your Spotify library? The playlist stays on Spotify
-              for anyone with the link.
+              Remove this playlist from your Spotify library? The playlist stays on Spotify for
+              anyone with the link.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button

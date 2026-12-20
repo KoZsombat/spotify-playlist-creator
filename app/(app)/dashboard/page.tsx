@@ -51,8 +51,8 @@ export default async function DashboardPage() {
             Hey {firstName}, what should this one sound like?
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-            Describe a vibe in your own words, anchor it with a few tracks, and publish the
-            playlist to Spotify when it looks right.
+            Describe a vibe in your own words, anchor it with a few tracks, and publish the playlist
+            to Spotify when it looks right.
           </p>
         </div>
         <Link href="/create" className="btn-primary shrink-0">
@@ -81,9 +81,7 @@ export default async function DashboardPage() {
         <div className="flex items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Made with Crate</h2>
-            <p className="text-xs text-muted">
-              Every playlist this app created on your account.
-            </p>
+            <p className="text-xs text-muted">Every playlist this app created on your account.</p>
           </div>
           <Link
             href="/playlists"

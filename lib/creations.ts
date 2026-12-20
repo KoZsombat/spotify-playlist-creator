@@ -73,12 +73,9 @@ export async function updateCreationMeta(
   );
 }
 
-export async function deleteCreation(
-  userId: string,
-  spotifyPlaylistId: string,
-): Promise<void> {
-  await query(
-    `DELETE FROM app_playlist WHERE "userId" = $1 AND "spotifyPlaylistId" = $2`,
-    [userId, spotifyPlaylistId],
-  );
+export async function deleteCreation(userId: string, spotifyPlaylistId: string): Promise<void> {
+  await query(`DELETE FROM app_playlist WHERE "userId" = $1 AND "spotifyPlaylistId" = $2`, [
+    userId,
+    spotifyPlaylistId,
+  ]);
 }

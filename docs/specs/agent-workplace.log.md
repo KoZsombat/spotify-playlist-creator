@@ -24,9 +24,18 @@ wall: not measured
 ## Decisions
 Task 1 docs strip -> removed docs/evidence (16 files), done spec/log; wrote AGENTS.md + 9 trust docs; rewrote docs/program.md zero-row; updated README/STYLE | worker TrustDocs report + parent checks: oracle hashes unchanged, program-check exit 0, stale-link rg no matches, 47 tests pass, typecheck exit 0 | yes
 
+## Cost Task 2
+budget: standard
+panel: 0 (worker Tooling; orchestrator validation)
+tokens: not measured
+wall: not measured
+
+## Decisions
+Tooling -> eslint 9.39.5 + @eslint/eslintrc 3.3.7 FlatCompat(next/core-web-vitals, next/typescript) + eslint-config-next 15.5.29 + prettier 3.10.3; no-img-element off with justification; oracle tests ignored by Prettier to preserve hashes; format baseline 39 files | worker Tooling report + parent rerun: format:check/lint/typecheck/test(47)/build all exit 0; oracle hashes unchanged | yes
+
 ## Resume
 branch: spec/agent-workplace
 baseline commit: cf8564d (main fast-forwarded from spec/playlist-match-redesign)
-last green: after Task 1: `bun run test` -> 47 pass / 0 fail; `bun run typecheck` -> exit 0; `sh scripts/program-check.sh` -> exit 0; stale-link rg -> no matches; oracle hashes unchanged
-next: Task 2 — ESLint 9/Prettier 3 tooling + format/lint baseline
+last green: after Task 2: `bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build` -> all exit 0 (47 pass / 0 fail); oracle hashes unchanged
+next: Task 3 — doctor/verify/hooks/CI and Task 4 — 8 tests (parallel)
 open: none

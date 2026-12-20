@@ -53,10 +53,7 @@ export default async function PlaylistDetailPage({
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted">{cause}</p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Link
-              href={`/playlists/${playlistId}`}
-              className="btn-primary btn-sm h-11 sm:h-9"
-            >
+            <Link href={`/playlists/${playlistId}`} className="btn-primary btn-sm h-11 sm:h-9">
               Try again
             </Link>
             <SignInButton label="Sign in again" className="btn-ghost btn-sm h-11 sm:h-9" />

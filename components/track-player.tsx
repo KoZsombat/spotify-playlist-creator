@@ -1,20 +1,10 @@
 "use client";
 
 import { ExternalLink, Pause, Play, X } from "lucide-react";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { TrackDTO } from "@/lib/types";
 
-export type PlayableTrack = Pick<
-  TrackDTO,
-  "id" | "name" | "artists" | "albumImage" | "url"
->;
+export type PlayableTrack = Pick<TrackDTO, "id" | "name" | "artists" | "albumImage" | "url">;
 
 type SpotifyController = {
   play: () => unknown;
@@ -157,7 +147,6 @@ export function TrackPlayerProvider({ children }: { children: React.ReactNode })
           <div className="flex items-center gap-3">
             <div className="size-10 shrink-0 overflow-hidden rounded-control bg-surface-3">
               {current.albumImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={current.albumImage}
                   alt=""

@@ -15,7 +15,10 @@ const MAX_RELATED_ARTIST_QUERIES = 6;
 
 /** Spotify quoted fields cannot carry quotes or line breaks safely. */
 const cleanQueryText = (value: string) =>
-  value.replace(/["\\\r\n\t]/g, " ").replace(/\s+/g, " ").trim();
+  value
+    .replace(/["\\\r\n\t]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /**
  * Spotify's `genre:` field matches track metadata instead of names, so the
@@ -69,12 +72,7 @@ export function planQueries(
   const shortRange = range !== null && range[1] - range[0] <= 24;
   const yearFilter = shortRange && range ? `year:${range[0]}-${range[1]}` : null;
 
-  const add = (
-    q: string,
-    group: QueryPlan["group"],
-    weight: number,
-    artist?: string,
-  ): boolean => {
+  const add = (q: string, group: QueryPlan["group"], weight: number, artist?: string): boolean => {
     const cleaned = q.replace(/\s+/g, " ").trim();
     if (!cleaned || plans.length >= MAX_QUERIES) return false;
     const key = cleaned.toLowerCase();
@@ -154,11 +152,7 @@ export function planQueries(
   for (const rawKeyword of intent.keywords.slice(0, 3)) {
     const keyword = cleanQueryText(rawKeyword.replace(/"/g, ""));
     if (!keyword) continue;
-    add(
-      primaryQuery ? `"${keyword}" ${primaryQuery}` : `"${keyword}"`,
-      "keyword",
-      0.7,
-    );
+    add(primaryQuery ? `"${keyword}" ${primaryQuery}` : `"${keyword}"`, "keyword", 0.7);
   }
 
   const hasStructuredIntent =

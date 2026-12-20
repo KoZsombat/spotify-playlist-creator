@@ -16,11 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TrackRow } from "@/components/track-row";
 import { api } from "@/lib/client-utils";
 import { interpretHeuristic, summarizeIntent } from "@/lib/music/intent";
-import type {
-  GenerateResult,
-  PlaylistSummaryDTO,
-  TrackDTO,
-} from "@/lib/types";
+import type { GenerateResult, PlaylistSummaryDTO, TrackDTO } from "@/lib/types";
 import { IntentChips } from "./intent-chips";
 import { SeedPicker } from "./seed-picker";
 
@@ -63,9 +59,7 @@ function StatsLine({ result }: { result: GenerateResult }) {
       <span>{plural(queries, "search", "searches")}</span>
       <span>{plural(candidates, "candidate")}</span>
       <span>
-        {artistCap > 0
-          ? `at most ${plural(artistCap, "track")} per artist`
-          : "no artist cap"}
+        {artistCap > 0 ? `at most ${plural(artistCap, "track")} per artist` : "no artist cap"}
       </span>
       <span>{result.engine === "llm" ? "model-refined brief" : "local parser"}</span>
     </p>
@@ -103,10 +97,7 @@ function TrackListSkeleton() {
   return (
     <div aria-hidden="true" className="space-y-1">
       {Array.from({ length: 6 }, (_, index) => (
-        <div
-          key={index}
-          className="flex items-center gap-3 rounded-control px-2 py-2 sm:px-3"
-        >
+        <div key={index} className="flex items-center gap-3 rounded-control px-2 py-2 sm:px-3">
           <span className="size-11 shrink-0 rounded-pill bg-surface-3 sm:size-8" />
           <span className="size-10 shrink-0 rounded-control bg-surface-3" />
           <span className="min-w-0 flex-1 space-y-2">
@@ -161,11 +152,7 @@ export function CreateWizard() {
   }, [step]);
 
   const canContinue =
-    step === 0
-      ? name.trim().length > 0
-      : step === 1
-        ? brief.trim().length >= 3
-        : true;
+    step === 0 ? name.trim().length > 0 : step === 1 ? brief.trim().length >= 3 : true;
 
   const busy = generating || publishing;
 
@@ -173,9 +160,7 @@ export function CreateWizard() {
     if (library) return;
     setLibraryFailed(false);
     try {
-      const data = await api<{ playlists: PlaylistSummaryDTO[] }>(
-        "/api/library/playlists",
-      );
+      const data = await api<{ playlists: PlaylistSummaryDTO[] }>("/api/library/playlists");
       setLibrary(data.playlists);
     } catch {
       setLibrary([]);
@@ -281,7 +266,6 @@ export function CreateWizard() {
       <div className="mx-auto max-w-2xl rounded-panel bg-surface p-6 text-center sm:p-8">
         <div className="mx-auto size-28 overflow-hidden rounded-panel bg-surface-3">
           {created.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={created.image}
               alt=""
@@ -350,8 +334,7 @@ export function CreateWizard() {
             className="flex items-center gap-1 rounded-panel bg-surface-2 p-1 sm:gap-2 sm:p-1.5"
           >
             {STEPS.map((label, index) => {
-              const state =
-                index === step ? "current" : index < step ? "done" : "upcoming";
+              const state = index === step ? "current" : index < step ? "done" : "upcoming";
               return (
                 <li key={label} className="min-w-0 flex-1">
                   <button
@@ -381,11 +364,7 @@ export function CreateWizard() {
                             : "bg-surface-3 text-muted"
                       }`}
                     >
-                      {state === "done" ? (
-                        <Check className="size-3.5" />
-                      ) : (
-                        index + 1
-                      )}
+                      {state === "done" ? <Check className="size-3.5" /> : index + 1}
                     </span>
                     <span className="hidden truncate text-xs font-medium sm:inline sm:text-sm">
                       {label}
@@ -401,9 +380,7 @@ export function CreateWizard() {
           {step === 0 ? (
             <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">
-                  Give the playlist a home
-                </h2>
+                <h2 className="text-lg font-semibold tracking-tight">Give the playlist a home</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   These settings are applied on Spotify exactly as chosen here.
                 </p>
@@ -493,8 +470,8 @@ export function CreateWizard() {
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">Collaborative</span>
                   <span className="mt-0.5 block text-xs leading-relaxed text-muted">
-                    Let friends add tracks. Spotify requires collaborative playlists to
-                    be private, so this turns visibility off.
+                    Let friends add tracks. Spotify requires collaborative playlists to be private,
+                    so this turns visibility off.
                   </span>
                 </span>
               </label>
@@ -508,10 +485,10 @@ export function CreateWizard() {
                   Describe the music in your own words
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  Type in your own words. Genres, moods, decades, languages and vetoes
-                  are read live. Searches use genre and year filters plus seed and
-                  related artists; moods and occasions shape the brief and Smart match
-                  because Spotify no longer exposes mood metadata.
+                  Type in your own words. Genres, moods, decades, languages and vetoes are read
+                  live. Searches use genre and year filters plus seed and related artists; moods and
+                  occasions shape the brief and Smart match because Spotify no longer exposes mood
+                  metadata.
                 </p>
               </div>
 
@@ -537,9 +514,7 @@ export function CreateWizard() {
                     className="inline-flex min-h-11 max-w-full items-center rounded-pill bg-surface-2 px-3.5 py-1.5 text-left text-xs leading-snug text-fg transition-colors duration-150 hover:bg-surface-3 hover:text-tone-accent motion-reduce:transition-none sm:min-h-0"
                     onClick={() => setBrief(suggestion)}
                   >
-                    {suggestion.length > 52
-                      ? `${suggestion.slice(0, 52)}…`
-                      : suggestion}
+                    {suggestion.length > 52 ? `${suggestion.slice(0, 52)}…` : suggestion}
                   </button>
                 ))}
               </div>
@@ -557,8 +532,8 @@ export function CreateWizard() {
                   Anchor it with music you already chose
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  Seeds steer the search and stay in the playlist unless you turn that
-                  off in review.
+                  Seeds steer the search and stay in the playlist unless you turn that off in
+                  review.
                 </p>
               </div>
               <SeedPicker seeds={seeds} onChange={setSeeds} />
@@ -568,12 +543,10 @@ export function CreateWizard() {
           {step === 3 ? (
             <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">
-                  Review and generate
-                </h2>
+                <h2 className="text-lg font-semibold tracking-tight">Review and generate</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  Choose how far matching reaches, then generate and review the tracks
-                  before publishing to Spotify.
+                  Choose how far matching reaches, then generate and review the tracks before
+                  publishing to Spotify.
                 </p>
               </div>
 
@@ -589,14 +562,10 @@ export function CreateWizard() {
                   />
                   <span className="text-sm font-medium">Smart match</span>
                 </label>
-                <p
-                  id="smart-match-help"
-                  className="pl-7 text-xs leading-relaxed text-muted"
-                >
-                  When on, Generate and Regenerate expand the brief and picks into similar
-                  artists: through the configured language model when available, otherwise
-                  through a related-artist lookup. When off, matching stays local to the
-                  brief and picks.
+                <p id="smart-match-help" className="pl-7 text-xs leading-relaxed text-muted">
+                  When on, Generate and Regenerate expand the brief and picks into similar artists:
+                  through the configured language model when available, otherwise through a
+                  related-artist lookup. When off, matching stays local to the brief and picks.
                 </p>
               </div>
 
@@ -636,17 +605,15 @@ export function CreateWizard() {
                     aria-live="polite"
                     className="text-sm leading-relaxed text-muted"
                   >
-                    Generating up to {size} tracks from your brief and picks. They will
-                    appear here when the search finishes.
+                    Generating up to {size} tracks from your brief and picks. They will appear here
+                    when the search finishes.
                   </p>
                   <TrackListSkeleton />
                 </div>
               ) : !result ? (
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-base font-semibold">
-                      Ready to build {size} tracks
-                    </h3>
+                    <h3 className="text-base font-semibold">Ready to build {size} tracks</h3>
                     <p className="mt-1 text-sm leading-relaxed text-muted">
                       {seeds.length > 0
                         ? `${plural(seeds.length, "seed track")} will guide the search.`
@@ -674,11 +641,7 @@ export function CreateWizard() {
                   ) : null}
 
                   {error?.scope === "generate" ? (
-                    <ErrorAlert
-                      message={error.message}
-                      onRetry={generate}
-                      retryDisabled={busy}
-                    />
+                    <ErrorAlert message={error.message} onRetry={generate} retryDisabled={busy} />
                   ) : null}
 
                   <button
@@ -716,21 +679,13 @@ export function CreateWizard() {
                   </div>
 
                   {error?.scope === "generate" ? (
-                    <ErrorAlert
-                      message={error.message}
-                      onRetry={generate}
-                      retryDisabled={busy}
-                    />
+                    <ErrorAlert message={error.message} onRetry={generate} retryDisabled={busy} />
                   ) : null}
 
                   {result ? (
                     <div className="space-y-3 rounded-panel bg-surface-2 p-4">
                       <div className="space-y-1">
-                        <p
-                          role="status"
-                          aria-live="polite"
-                          className="text-sm font-medium"
-                        >
+                        <p role="status" aria-live="polite" className="text-sm font-medium">
                           {matchStatus(result.match)}
                         </p>
                         <p className="text-xs leading-relaxed text-muted">
@@ -753,8 +708,8 @@ export function CreateWizard() {
                             </p>
                           ))}
                           <p className="text-xs leading-relaxed text-warn/90">
-                            Add a pick in step 3 or broaden the brief in step 2 to get a
-                            fuller list.
+                            Add a pick in step 3 or broaden the brief in step 2 to get a fuller
+                            list.
                           </p>
                         </div>
                       ) : null}
@@ -762,12 +717,8 @@ export function CreateWizard() {
                   ) : null}
 
                   <div className="rounded-panel bg-surface-2 p-4">
-                    <p className="text-xs font-medium text-muted">
-                      How the brief was read
-                    </p>
-                    <p className="mt-1 text-sm leading-relaxed text-fg">
-                      {shownIntent.summary}
-                    </p>
+                    <p className="text-xs font-medium text-muted">How the brief was read</p>
+                    <p className="mt-1 text-sm leading-relaxed text-fg">{shownIntent.summary}</p>
                   </div>
 
                   {tracks.length === 0 ? (
@@ -776,8 +727,8 @@ export function CreateWizard() {
                         No tracks matched this brief on Spotify.
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-muted">
-                        Broaden the brief in step 2 or add a pick in step 3, then
-                        generate again. Nothing off-brief was added.
+                        Broaden the brief in step 2 or add a pick in step 3, then generate again.
+                        Nothing off-brief was added.
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button
@@ -850,33 +801,26 @@ export function CreateWizard() {
 
                     {libraryFailed ? (
                       <p role="status" className="text-xs leading-relaxed text-warn">
-                        Could not load your Spotify playlists. You can still create a new
-                        playlist.
+                        Could not load your Spotify playlists. You can still create a new playlist.
                       </p>
                     ) : null}
 
                     {appendTo ? (
                       <p className="text-xs leading-relaxed text-muted">
-                        Tracks are appended to the selected playlist. The title and
-                        description from step one are ignored.
+                        Tracks are appended to the selected playlist. The title and description from
+                        step one are ignored.
                       </p>
                     ) : (
                       <p className="text-xs leading-relaxed text-muted">
                         Will be created as{" "}
-                        <span className="font-medium text-fg">
-                          {name || "Untitled playlist"}
-                        </span>
-                        , {isPublic ? "public" : "private"}
+                        <span className="font-medium text-fg">{name || "Untitled playlist"}</span>,{" "}
+                        {isPublic ? "public" : "private"}
                         {collaborative ? ", collaborative" : ""}.
                       </p>
                     )}
 
                     {error?.scope === "publish" ? (
-                      <ErrorAlert
-                        message={error.message}
-                        onRetry={publish}
-                        retryDisabled={busy}
-                      />
+                      <ErrorAlert message={error.message} onRetry={publish} retryDisabled={busy} />
                     ) : null}
 
                     <button
@@ -946,9 +890,7 @@ export function CreateWizard() {
       <aside className="min-w-0 space-y-5 rounded-panel bg-surface p-4 sm:p-5 lg:sticky lg:top-24">
         <div>
           <p className="text-xs font-medium text-muted">Brief</p>
-          <p className="mt-1 truncate text-sm font-semibold">
-            {name || "Untitled playlist"}
-          </p>
+          <p className="mt-1 truncate text-sm font-semibold">{name || "Untitled playlist"}</p>
           <p className="mt-0.5 text-xs text-muted">
             {isPublic ? "Public" : "Private"}
             {collaborative ? ", collaborative" : ""}
@@ -962,15 +904,11 @@ export function CreateWizard() {
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-control bg-surface-2 px-3 py-3">
             <p className="font-mono text-base tabular-nums">{seeds.length}</p>
-            <p className="mt-0.5 text-xs text-muted">
-              {seeds.length === 1 ? "pick" : "picks"}
-            </p>
+            <p className="mt-0.5 text-xs text-muted">{seeds.length === 1 ? "pick" : "picks"}</p>
           </div>
           <div className="rounded-control bg-surface-2 px-3 py-3">
             <p className="font-mono text-base tabular-nums">{tracks.length || "—"}</p>
-            <p className="mt-0.5 text-xs text-muted">
-              {tracks.length === 1 ? "track" : "tracks"}
-            </p>
+            <p className="mt-0.5 text-xs text-muted">{tracks.length === 1 ? "track" : "tracks"}</p>
           </div>
         </div>
 

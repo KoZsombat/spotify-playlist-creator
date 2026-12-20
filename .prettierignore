@@ -1,0 +1,18 @@
+node_modules
+.next
+dist
+coverage
+bun.lock
+*.tsbuildinfo
+next-env.d.ts
+public
+docs
+README.md
+STYLE.md
+AGENTS.md
+*.md
+.env*
+# Frozen oracle test files stay byte-identical during hardening.
+lib/music/engine.test.ts
+lib/music/similar.test.ts
+lib/music/generate-service.test.ts

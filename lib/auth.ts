@@ -15,10 +15,7 @@ export const spotifyConfigured = Boolean(
   process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET,
 );
 
-const baseURL = (process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000").replace(
-  /\/+$/,
-  "",
-);
+const baseURL = (process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, "");
 
 const authOptions = {
   baseURL,

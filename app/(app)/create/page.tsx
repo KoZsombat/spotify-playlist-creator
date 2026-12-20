@@ -11,8 +11,8 @@ export default function CreatePage() {
           Build a playlist from a sentence
         </h1>
         <p className="mt-3 text-base leading-relaxed text-muted">
-          Four steps: name the playlist, describe the music, add optional picks, then
-          review the generated tracks. Nothing is written to Spotify until you publish.
+          Four steps: name the playlist, describe the music, add optional picks, then review the
+          generated tracks. Nothing is written to Spotify until you publish.
         </p>
       </header>
       <CreateWizard />

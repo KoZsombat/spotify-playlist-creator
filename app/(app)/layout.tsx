@@ -3,9 +3,7 @@ import { TopNav } from "@/components/top-nav";
 import { TrackPlayerProvider } from "@/components/track-player";
 import { getSession } from "@/lib/session";
 
-export default async function AppLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const session = await getSession();
   if (!session) redirect("/");
 

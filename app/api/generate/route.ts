@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, parseJson } from "@/lib/http";
-import {
-  generateRequestSchema,
-  runGenerate,
-} from "@/lib/music/generate-service";
+import { generateRequestSchema, runGenerate } from "@/lib/music/generate-service";
 import { interpretDescription } from "@/lib/music/interpret";
 import { generateTracks } from "@/lib/music/generate";
 import { resolveMatch } from "@/lib/music/similar";

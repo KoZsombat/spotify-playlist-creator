@@ -25,10 +25,7 @@ export function IntentChips({ intent }: { intent: Intent }) {
             </span>
           ) : (
             positives.map((item, index) => (
-              <span
-                key={`${item.kind}-${item.label}-${index}`}
-                className="chip-accent"
-              >
+              <span key={`${item.kind}-${item.label}-${index}`} className="chip-accent">
                 {item.label}
               </span>
             ))
@@ -41,10 +38,7 @@ export function IntentChips({ intent }: { intent: Intent }) {
           <p className="text-xs font-medium text-muted">Excluded</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {exclusions.map((item, index) => (
-              <span
-                key={`${item.label}-${index}`}
-                className="chip bg-danger/10 text-danger"
-              >
+              <span key={`${item.label}-${index}`} className="chip bg-danger/10 text-danger">
                 <X className="size-3 shrink-0" aria-hidden="true" />
                 {item.label}
               </span>

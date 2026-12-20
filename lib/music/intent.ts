@@ -97,9 +97,7 @@ function extractExclusions(text: string): Exclusion {
       }
       continue;
     }
-    const words = segment
-      .split(/\s+/)
-      .filter((word) => word.length > 2 && !STOPWORDS.has(word));
+    const words = segment.split(/\s+/).filter((word) => word.length > 2 && !STOPWORDS.has(word));
     if (words.length > 0 && words.length <= 4) {
       exclusions.keywords.push(words.join(" "));
     }
@@ -144,8 +142,9 @@ function yearRangeFrom(text: string): [number, number] | null {
 
   const before = /\b(?:before|pre|pre-|prior to|until)\s+((?:19|20)\d{2})\b/.exec(text);
   const after = /\b(?:after|since|post|post-|from)\s+((?:19|20)\d{2})\b/.exec(text);
-  const openEnded =
-    /\b((?:19|20)\d{2})(?:\s*\+|\s+(?:onwards?|and later|or later|and up)\b)/.exec(text);
+  const openEnded = /\b((?:19|20)\d{2})(?:\s*\+|\s+(?:onwards?|and later|or later|and up)\b)/.exec(
+    text,
+  );
   const single = /\b(?:in|from|of|released in)?\s*((?:19|20)\d{2})\b/.exec(text);
 
   if (before?.[1]) ranges.push([1950, Number(before[1]) - 1]);
@@ -212,9 +211,7 @@ export function interpretHeuristic(description: string): Intent {
   const artists = extractArtists(positive);
 
   const excludedIds = new Set(exclusions.entries.map((entry) => entry.id));
-  const excludedLabels = new Set(
-    exclusions.entries.map((entry) => entry.label.toLowerCase()),
-  );
+  const excludedLabels = new Set(exclusions.entries.map((entry) => entry.label.toLowerCase()));
   const excludeTags = exclusions.entries.map((entry) => entry.label);
 
   const pick = (group: LexEntry["group"]) =>
@@ -239,8 +236,7 @@ export function interpretHeuristic(description: string): Intent {
   );
   const keywords = extractKeywords(positive).filter(
     (keyword) =>
-      !excludedLabels.has(keyword.toLowerCase()) &&
-      !languageWords.has(normalize(keyword)),
+      !excludedLabels.has(keyword.toLowerCase()) && !languageWords.has(normalize(keyword)),
   );
 
   const evidence: Intent["evidence"] = [
@@ -256,14 +252,10 @@ export function interpretHeuristic(description: string): Intent {
     evidence.push({ label: `${yearRange[0]}–${yearRange[1]}`, kind: "era" });
   }
 
-  const instrumental = INSTRUMENTAL_TRIGGERS.some((trigger) =>
-    containsPhrase(positive, trigger),
-  );
+  const instrumental = INSTRUMENTAL_TRIGGERS.some((trigger) => containsPhrase(positive, trigger));
   if (instrumental) evidence.push({ label: "instrumental", kind: "filter" });
 
-  const explicitAllowed = !CLEAN_TRIGGERS.some((trigger) =>
-    containsPhrase(positive, trigger),
-  );
+  const explicitAllowed = !CLEAN_TRIGGERS.some((trigger) => containsPhrase(positive, trigger));
   if (!explicitAllowed) evidence.push({ label: "clean", kind: "filter" });
 
   const energy = energyFrom(positive);
@@ -301,8 +293,5 @@ export function summarizeIntent(intent: Intent): string {
     intent.instrumental ? "instrumental" : "",
     ENERGY_LABEL(intent.energy),
   ].filter(Boolean);
-  return parts.length > 0
-    ? parts.join(" · ")
-    : "Broad mix · nothing narrowed down yet";
+  return parts.length > 0 ? parts.join(" · ") : "Broad mix · nothing narrowed down yet";
 }
-

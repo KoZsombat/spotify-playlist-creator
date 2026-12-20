@@ -6,9 +6,7 @@ import { interpretWithLLM, llmEnabled } from "./llm";
  * Deterministic parser always runs first. When LLM_API_KEY is configured, a
  * second pass refines the result and falls back silently on any failure.
  */
-export async function interpretDescription(
-  description: string,
-): Promise<InterpretResult> {
+export async function interpretDescription(description: string): Promise<InterpretResult> {
   const heuristic = interpretHeuristic(description);
   heuristic.summary = summarizeIntent(heuristic);
 

@@ -22,7 +22,6 @@ export function TrackRow({
       <PlayTrackButton track={track} size="md" />
       <div className="size-10 shrink-0 overflow-hidden rounded-control bg-surface-3">
         {track.albumImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={track.albumImage}
             alt=""
@@ -57,9 +56,7 @@ export function TrackRow({
         </div>
         <p className="truncate text-xs text-muted">{track.artists}</p>
       </div>
-      <p className="hidden max-w-48 truncate text-xs text-muted md:block">
-        {track.album}
-      </p>
+      <p className="hidden max-w-48 truncate text-xs text-muted md:block">{track.album}</p>
       {track.year ? (
         <span className="hidden w-10 shrink-0 text-right font-mono text-xs tabular-nums text-muted sm:block">
           {track.year}

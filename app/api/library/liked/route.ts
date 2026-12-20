@@ -10,9 +10,7 @@ export async function GET() {
   try {
     const { token } = await requireSpotify();
     const page = await getLikedTracks(token, { limit: 50 });
-    const tracks = page.items
-      .filter((item) => item.track)
-      .map((item) => toTrackDTO(item.track!));
+    const tracks = page.items.filter((item) => item.track).map((item) => toTrackDTO(item.track!));
     return NextResponse.json({ tracks, total: page.total });
   } catch (error) {
     if (error instanceof SpotifyError) return jsonError(toHttpError(error));

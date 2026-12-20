@@ -48,7 +48,8 @@ const GROUP_ORDER: QueryPlan["group"][] = [
   "fallback",
 ];
 
-const trackKey = (track: SpotifyTrack) => `${track.name.toLowerCase()}|${track.artists[0]?.id ?? ""}`;
+const trackKey = (track: SpotifyTrack) =>
+  `${track.name.toLowerCase()}|${track.artists[0]?.id ?? ""}`;
 
 function primaryArtist(track: SpotifyTrack) {
   return track.artists[0];
@@ -116,11 +117,7 @@ function scoreCandidate(candidate: Candidate, context: ScoreContext): number {
   else if (context.relatedArtists.has(artistName)) score += 0.6;
   if (context.seedAlbums.has(normalizeName(track.album.name))) score += 0.3;
 
-  if (
-    intent.includeArtists.some((name) =>
-      containsPhrase(artistName, normalizeName(name)),
-    )
-  ) {
+  if (intent.includeArtists.some((name) => containsPhrase(artistName, normalizeName(name)))) {
     score += 1.4;
   }
 
@@ -284,7 +281,9 @@ export async function generateTracks({
     if (chosen.length >= limit) break;
   }
 
-  const tracks = interleave(chosen).map((item) => item.track).slice(0, limit);
+  const tracks = interleave(chosen)
+    .map((item) => item.track)
+    .slice(0, limit);
   const warnings: string[] = [];
   if (chosen.length < limit) {
     warnings.push(

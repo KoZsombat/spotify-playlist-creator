@@ -68,10 +68,7 @@ const QUERY_GROUP_LABELS: Record<string, string> = {
   fallback: "Catalog fallback",
 };
 
-const PUBLIC_ORIGIN = (process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000").replace(
-  /\/+$/,
-  "",
-);
+const PUBLIC_ORIGIN = (process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, "");
 const SPOTIFY_REDIRECT_URI = `${PUBLIC_ORIGIN}/api/auth/callback/spotify`;
 
 export default async function LandingPage({
@@ -92,13 +89,10 @@ export default async function LandingPage({
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
       <header className="flex h-16 items-center justify-between">
         <div className="flex items-center gap-2.5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.svg" alt="" width={32} height={32} className="size-8" />
           <span className="text-base font-semibold tracking-tight">Crate</span>
         </div>
-        <span className="hidden text-sm text-muted sm:block">
-          Playlists from a sentence
-        </span>
+        <span className="hidden text-sm text-muted sm:block">Playlists from a sentence</span>
       </header>
 
       <main className="flex-1">
@@ -109,8 +103,8 @@ export default async function LandingPage({
               A playlist from a sentence
             </h1>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-muted">
-              Sign in with Spotify, describe the music in your own words, add a few tracks
-              you already want, and review the generated list before anything is published.
+              Sign in with Spotify, describe the music in your own words, add a few tracks you
+              already want, and review the generated list before anything is published.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -132,16 +126,14 @@ export default async function LandingPage({
                 className="mt-4 max-w-lg rounded-control bg-danger/10 px-4 py-3 text-sm text-danger"
               >
                 Spotify sign-in did not complete. The Spotify app must list{" "}
-                <span className="font-mono break-all">{SPOTIFY_REDIRECT_URI}</span> exactly
-                and allowlist this account.
+                <span className="font-mono break-all">{SPOTIFY_REDIRECT_URI}</span> exactly and
+                allowlist this account.
               </p>
             ) : null}
           </div>
 
           <figure className="rounded-panel bg-surface p-5 sm:p-6">
-            <figcaption className="text-xs font-medium text-muted">
-              Example brief
-            </figcaption>
+            <figcaption className="text-xs font-medium text-muted">Example brief</figcaption>
             <blockquote className="mt-2 text-base leading-relaxed text-fg">
               “{SAMPLE_BRIEF}”
             </blockquote>
@@ -184,8 +176,8 @@ export default async function LandingPage({
             </div>
 
             <p className="mt-6 text-xs leading-relaxed text-muted">
-              Chips and queries come from Crate&apos;s deterministic parser reading this
-              exact sentence.
+              Chips and queries come from Crate&apos;s deterministic parser reading this exact
+              sentence.
             </p>
           </figure>
         </section>
@@ -199,30 +191,26 @@ export default async function LandingPage({
               Spotify credentials are not configured yet
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-              Sign-in is wired, but it needs your own Spotify app. Full steps are in
-              README.md; the short version:
+              Sign-in is wired, but it needs your own Spotify app. Full steps are in README.md; the
+              short version:
             </p>
             <ol className="mt-4 grid list-decimal gap-2 pl-5 text-sm leading-relaxed text-fg marker:text-tone-accent sm:grid-cols-2">
               <li>
                 Create an app at{" "}
-                <span className="font-mono text-tone-accent">
-                  developer.spotify.com/dashboard
-                </span>
+                <span className="font-mono text-tone-accent">developer.spotify.com/dashboard</span>
               </li>
               <li>
                 Add redirect URI{" "}
-                <span className="font-mono break-all text-tone-accent">
-                  {SPOTIFY_REDIRECT_URI}
-                </span>
+                <span className="font-mono break-all text-tone-accent">{SPOTIFY_REDIRECT_URI}</span>
               </li>
               <li>
                 Put the Client ID and Secret in{" "}
-                <span className="font-mono text-tone-accent">.env</span>, then restart the
-                dev server
+                <span className="font-mono text-tone-accent">.env</span>, then restart the dev
+                server
               </li>
               <li>
-                Add your Spotify account under User Management; development mode caps it
-                at 25 allowlisted accounts
+                Add your Spotify account under User Management; development mode caps it at 25
+                allowlisted accounts
               </li>
             </ol>
           </section>
@@ -240,8 +228,7 @@ export default async function LandingPage({
               </h2>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-muted">
-              Every step stays editable. Nothing reaches your Spotify account until you
-              publish.
+              Every step stays editable. Nothing reaches your Spotify account until you publish.
             </p>
           </div>
 
@@ -275,18 +262,14 @@ export default async function LandingPage({
                 Search-driven by design
               </h2>
               <p className="mt-4 max-w-md text-base leading-relaxed text-fg/85">
-                Spotify retired recommendations, related artists, and audio features for
-                new apps. Crate only calls endpoints that still exist and says so when the
-                pool is thin.
+                Spotify retired recommendations, related artists, and audio features for new apps.
+                Crate only calls endpoints that still exist and says so when the pool is thin.
               </p>
             </div>
 
             <dl className="space-y-4">
               {LIMITS.map((limit) => (
-                <div
-                  key={limit.term}
-                  className="grid gap-1 sm:grid-cols-[160px_1fr] sm:gap-6"
-                >
+                <div key={limit.term} className="grid gap-1 sm:grid-cols-[160px_1fr] sm:gap-6">
                   <dt className="text-sm font-medium text-tone-light">{limit.term}</dt>
                   <dd className="text-sm leading-relaxed text-fg/85">{limit.detail}</dd>
                 </div>
@@ -307,8 +290,8 @@ export default async function LandingPage({
               Start with one sentence
             </h2>
             <p className="mt-3 text-base leading-relaxed text-muted">
-              Sign in with Spotify, describe the sound, and review the tracklist before it
-              reaches your account.
+              Sign in with Spotify, describe the sound, and review the tracklist before it reaches
+              your account.
             </p>
           </div>
           <div className="w-full sm:w-64">
@@ -319,8 +302,8 @@ export default async function LandingPage({
 
       <footer className="flex flex-col gap-2 py-6 text-xs leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>
-          Built on the Spotify Web API with Better Auth. Uses Spotify search, not the
-          retired recommendations endpoint.
+          Built on the Spotify Web API with Better Auth. Uses Spotify search, not the retired
+          recommendations endpoint.
         </p>
         <p>Crate is not affiliated with Spotify.</p>
       </footer>

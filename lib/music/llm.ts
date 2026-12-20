@@ -75,10 +75,7 @@ export async function interpretWithLLM(
 ): Promise<Intent | null> {
   if (!llmEnabled) return null;
 
-  const baseUrl = (process.env.LLM_BASE_URL ?? "https://api.openai.com/v1").replace(
-    /\/$/,
-    "",
-  );
+  const baseUrl = (process.env.LLM_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
   const model = process.env.LLM_MODEL ?? "gpt-4o-mini";
 
   try {
@@ -97,15 +94,13 @@ export async function interpretWithLLM(
             role: "user",
             content: [
               `Description: ${description}`,
-              `Local parser baseline (correct it if wrong, keep what is right): ${JSON.stringify(
-                {
-                  genres: fallback.genres,
-                  moods: fallback.moods,
-                  occasions: fallback.occasions,
-                  yearRange: fallback.yearRange,
-                  includeArtists: fallback.includeArtists,
-                },
-              )}`,
+              `Local parser baseline (correct it if wrong, keep what is right): ${JSON.stringify({
+                genres: fallback.genres,
+                moods: fallback.moods,
+                occasions: fallback.occasions,
+                yearRange: fallback.yearRange,
+                includeArtists: fallback.includeArtists,
+              })}`,
             ].join("\n\n"),
           },
         ],

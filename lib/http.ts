@@ -28,10 +28,7 @@ export function jsonError(error: unknown): NextResponse {
   return NextResponse.json({ error: message }, { status: 500 });
 }
 
-export async function parseJson<T>(
-  request: Request,
-  schema: ZodType<T>,
-): Promise<T> {
+export async function parseJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
   let body: unknown;
   try {
     body = await request.json();

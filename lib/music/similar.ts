@@ -174,9 +174,7 @@ async function fetchDeezerRelatedForArtist(
       data?: { name?: unknown }[];
     };
     const rows = Array.isArray(relatedPayload.data) ? relatedPayload.data : [];
-    return rows
-      .map((row) => (typeof row?.name === "string" ? row.name : ""))
-      .filter(Boolean);
+    return rows.map((row) => (typeof row?.name === "string" ? row.name : "")).filter(Boolean);
   } catch {
     return [];
   }
@@ -227,9 +225,7 @@ export async function expandSimilarArtists(
       fetchImpl,
       AbortSignal.timeout(DEEZER_TIMEOUT_MS),
     );
-    return artists.length > 0
-      ? { artists, source: "deezer" }
-      : { artists: [], source: "none" };
+    return artists.length > 0 ? { artists, source: "deezer" } : { artists: [], source: "none" };
   } catch {
     return { artists: [], source: "none" };
   }

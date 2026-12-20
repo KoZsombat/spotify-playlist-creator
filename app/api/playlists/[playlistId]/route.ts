@@ -61,8 +61,7 @@ export async function PATCH(
     await updateCreationMeta(user.id, playlistId, {
       title: body.name,
       description: body.description,
-      visibility:
-        body.isPublic === undefined ? undefined : body.isPublic ? "public" : "private",
+      visibility: body.isPublic === undefined ? undefined : body.isPublic ? "public" : "private",
     });
 
     return NextResponse.json({ ok: true });
