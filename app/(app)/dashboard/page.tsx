@@ -1,14 +1,14 @@
-import { ArrowRight, ListMusic, Music2, Plus, Sparkles } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PlaylistCard } from "@/components/playlist-card";
+import { SignInButton } from "@/components/sign-in-button";
 import { listCreations } from "@/lib/creations";
 import { formatDate } from "@/lib/client-utils";
-import { getSession } from "@/lib/session";
+import { getSession, getSpotifyAccessToken } from "@/lib/session";
 import { getMyPlaylists, SpotifyError } from "@/lib/spotify/client";
 import { toPlaylistSummary } from "@/lib/spotify/dto";
 import type { PlaylistSummaryDTO } from "@/lib/types";
-import { getSpotifyAccessToken } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,13 @@ export default async function DashboardPage() {
   const creations = await listCreations(user.id);
 
   let library: PlaylistSummaryDTO[] = [];
+  let libraryTotal: number | null = null;
   let libraryError: string | null = null;
   try {
     const token = await getSpotifyAccessToken(user.id);
     const page = await getMyPlaylists(token, { limit: 6 });
     library = page.items.map(toPlaylistSummary);
+    libraryTotal = page.total;
   } catch (error) {
     libraryError =
       error instanceof SpotifyError
@@ -34,43 +36,43 @@ export default async function DashboardPage() {
   const totalTracks = creations.reduce((sum, row) => sum + row.trackCount, 0);
   const firstName = user.name.split(" ")[0] ?? user.name;
 
+  const stats: { label: string; value: number | null }[] = [
+    { label: "playlists created here", value: creations.length },
+    { label: "tracks published", value: totalTracks },
+    { label: "playlists in your library", value: libraryTotal },
+  ];
+
   return (
     <div className="space-y-10">
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="eyebrow">Dashboard</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+          <h1 className="mt-3 max-w-2xl text-balance text-xl font-semibold tracking-tight sm:text-display-sm">
             Hey {firstName}, what should this one sound like?
           </h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">
-            Describe a vibe in your own words, anchor it with a few tracks, and publish a
-            playlist of up to 200 tracks to Spotify.
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
+            Describe a vibe in your own words, anchor it with a few tracks, and publish a playlist
+            of up to 200 tracks to Spotify when it looks right.
           </p>
         </div>
         <Link href="/create" className="btn-primary shrink-0">
-          <Plus className="size-4" />
+          <Plus className="size-4" aria-hidden="true" />
           New playlist
         </Link>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        {[
-          {
-            icon: Sparkles,
-            value: creations.length,
-            label: "playlists created here",
-          },
-          { icon: Music2, value: totalTracks, label: "tracks published" },
-          { icon: ListMusic, value: library.length, label: "playlists in your library" },
-        ].map((stat) => (
-          <div key={stat.label} className="card flex items-center gap-3 p-4">
-            <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-accent">
-              <stat.icon className="size-4" />
-            </span>
-            <div>
-              <p className="font-mono text-xl leading-none">{stat.value}</p>
-              <p className="mt-1 text-xs text-muted">{stat.label}</p>
-            </div>
+      <section
+        aria-label="Summary"
+        className="grid gap-px overflow-hidden rounded-panel bg-surface-2 sm:grid-cols-3"
+      >
+        {stats.map((stat) => (
+          <div key={stat.label} className="bg-surface p-4 sm:p-5">
+            {stat.value === null ? (
+              <p className="text-sm text-muted">Unavailable</p>
+            ) : (
+              <p className="font-mono text-xl tabular-nums">{stat.value}</p>
+            )}
+            <p className="mt-1 text-xs text-muted">{stat.label}</p>
           </div>
         ))}
       </section>
@@ -79,39 +81,35 @@ export default async function DashboardPage() {
         <div className="flex items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Made with Crate</h2>
-            <p className="text-xs text-muted">
-              Every playlist this app created on your account.
-            </p>
+            <p className="text-xs text-muted">Every playlist this app created on your account.</p>
           </div>
           <Link
             href="/playlists"
-            className="text-xs font-medium text-accent hover:text-accent-soft"
+            className="inline-flex min-h-11 shrink-0 items-center text-xs font-medium text-accent transition-colors duration-150 hover:text-accent-soft motion-reduce:transition-none sm:min-h-0"
           >
             All playlists
           </Link>
         </div>
 
         {creations.length === 0 ? (
-          <div className="card mt-4 flex flex-col items-start gap-3 p-6">
-            <p className="text-sm font-medium">Nothing here yet.</p>
-            <p className="max-w-md text-xs leading-relaxed text-muted">
-              Your first playlist takes about a minute: pick a name, describe the music,
-              and review the tracks before publishing.
+          <div className="mt-4 rounded-panel bg-surface p-6">
+            <p className="text-sm font-medium">No playlists yet.</p>
+            <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">
+              Pick a name, describe the music, and review the tracks before publishing.
             </p>
-            <Link href="/create" className="btn-ghost btn-sm">
+            <Link href="/create" className="btn-primary btn-sm mt-4 h-11 sm:h-9">
               Start the creator
-              <ArrowRight className="size-3.5" />
             </Link>
           </div>
         ) : (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {creations.slice(0, 6).map((creation) => (
               <PlaylistCard
                 key={creation.id}
                 href={`/playlists/${creation.spotifyPlaylistId}`}
                 title={creation.title}
                 description={creation.description}
-                meta={`${creation.trackCount} tracks · ${formatDate(creation.createdAt)}`}
+                meta={`${creation.trackCount} tracks, ${formatDate(creation.createdAt)}`}
                 badge={creation.visibility}
               />
             ))}
@@ -123,26 +121,38 @@ export default async function DashboardPage() {
         <div className="flex items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">From your library</h2>
-            <p className="text-xs text-muted">Fetched live from Spotify.</p>
+            <p className="text-xs text-muted">
+              The six most recent playlists in your Spotify account.
+            </p>
           </div>
           <Link
             href="/playlists"
-            className="text-xs font-medium text-accent hover:text-accent-soft"
+            className="inline-flex min-h-11 shrink-0 items-center text-xs font-medium text-accent transition-colors duration-150 hover:text-accent-soft motion-reduce:transition-none sm:min-h-0"
           >
             Browse all
           </Link>
         </div>
 
         {libraryError ? (
-          <p className="card mt-4 border-warn/30 bg-warn/[0.04] p-4 text-xs text-warn">
-            {libraryError}
-          </p>
+          <div role="alert" className="mt-4 rounded-panel bg-surface p-5">
+            <p className="text-sm font-medium">Spotify library unavailable</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{libraryError}</p>
+            <div className="mt-4">
+              <SignInButton label="Sign in again" className="btn-primary btn-sm h-11 sm:h-9" />
+            </div>
+          </div>
         ) : library.length === 0 ? (
-          <p className="card mt-4 p-4 text-xs text-muted">
-            No playlists in your Spotify library yet.
-          </p>
+          <div className="mt-4 rounded-panel bg-surface p-6">
+            <p className="text-sm font-medium">No playlists in your Spotify library yet.</p>
+            <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">
+              Create your first playlist here and it will appear in both places.
+            </p>
+            <Link href="/create" className="btn-primary btn-sm mt-4 h-11 sm:h-9">
+              New playlist
+            </Link>
+          </div>
         ) : (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {library.map((playlist) => (
               <PlaylistCard
                 key={playlist.id}
@@ -150,7 +160,7 @@ export default async function DashboardPage() {
                 title={playlist.name}
                 description={playlist.description}
                 image={playlist.image}
-                meta={`${playlist.trackCount} tracks · ${playlist.ownerName}`}
+                meta={`${playlist.trackCount} tracks, ${playlist.ownerName}`}
               />
             ))}
           </div>

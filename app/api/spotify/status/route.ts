@@ -43,9 +43,7 @@ function json(body: StatusResponse) {
 export async function GET() {
   const requestHeaders = await headers();
   const cookieHeader = requestHeaders.get("cookie") ?? "";
-  const sessionCookie = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/.test(
-    cookieHeader,
-  );
+  const sessionCookie = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/.test(cookieHeader);
   const session = await getSession().catch(() => null);
   const context = {
     lastCallback: lastOAuthCallback(),

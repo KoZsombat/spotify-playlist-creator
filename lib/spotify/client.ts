@@ -1,10 +1,5 @@
 import { mapLimit } from "../async";
-import type {
-  SpotifyPage,
-  SpotifyPlaylist,
-  SpotifyPlaylistTrackItem,
-  SpotifyTrack,
-} from "./types";
+import type { SpotifyPage, SpotifyPlaylist, SpotifyPlaylistTrackItem, SpotifyTrack } from "./types";
 
 const API = "https://api.spotify.com/v1";
 
@@ -85,7 +80,10 @@ async function spotifyFetch<T>(
     }
 
     if (response.status === 429) {
-      const payload = (await response.clone().json().catch(() => null)) as {
+      const payload = (await response
+        .clone()
+        .json()
+        .catch(() => null)) as {
         error?: { reason?: string };
       } | null;
       if (payload?.error?.reason === "QUOTA_EXCEEDED") {
@@ -155,8 +153,8 @@ export async function searchTracks(
     }>(token, "/search", {
       query: { q: query, type: "track", limit: pageSize, offset: cursor, market },
     });
-    const items = (data.tracks?.items ?? []).filter(
-      (track): track is SpotifyTrack => Boolean(track?.id),
+    const items = (data.tracks?.items ?? []).filter((track): track is SpotifyTrack =>
+      Boolean(track?.id),
     );
     tracks.push(...items);
     if (items.length < pageSize) break;
@@ -167,10 +165,7 @@ export async function searchTracks(
 }
 
 /** Batch endpoints were removed in February 2026; fetch each id separately. */
-export async function getTracks(
-  token: string,
-  ids: readonly string[],
-): Promise<SpotifyTrack[]> {
+export async function getTracks(token: string, ids: readonly string[]): Promise<SpotifyTrack[]> {
   const unique = [...new Set(ids)].filter(Boolean);
   const now = Date.now();
   const tracks = await mapLimit(unique, 6, async (id) => {
@@ -203,10 +198,7 @@ export async function getMyPlaylists(
   return spotifyFetch(token, "/me/playlists", { query: { limit, offset } });
 }
 
-export async function getPlaylist(
-  token: string,
-  playlistId: string,
-): Promise<SpotifyPlaylist> {
+export async function getPlaylist(token: string, playlistId: string): Promise<SpotifyPlaylist> {
   return spotifyFetch(token, `/playlists/${playlistId}`);
 }
 
@@ -348,10 +340,7 @@ export async function removePlaylistItems(
   return snapshotId;
 }
 
-export async function unfollowPlaylist(
-  token: string,
-  playlistId: string,
-): Promise<void> {
+export async function unfollowPlaylist(token: string, playlistId: string): Promise<void> {
   await spotifyFetch(token, "/me/library", {
     method: "DELETE",
     query: { uris: `spotify:playlist:${playlistId}` },

@@ -1,0 +1,65 @@
+$ bun run scripts/doctor.ts
+[32mPASS[0m  Bun 1.4.2 (>= 1.3)
+[32mPASS[0m  node_modules directory exists
+[32mPASS[0m  required env keys present (5/5)
+[32mPASS[0m  Postgres reachable (SELECT 1)
+[32mPASS[0m  migrated tables present: user, session, app_playlist
+[32mPASS[0m  git hooks core.hooksPath = .githooks
+doctor: all checks passed
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint . --max-warnings=0
+$ tsc --noEmit
+$ bun test
+bun test v1.4.2 (744846f84)
+
+ 145 pass
+ 0 fail
+ 548 expect() calls
+Ran 145 tests across 12 files. [463.00ms]
+$ next build
+   ▲ Next.js 15.5.29
+   - Environments: .env
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 2.6s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/11) ...
+   Generating static pages (2/11) 
+   Generating static pages (5/11) 
+   Generating static pages (8/11) 
+ ✓ Generating static pages (11/11)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ƒ /                                      159 B         103 kB
+├ ○ /_not-found                            993 B         104 kB
+├ ƒ /api/auth/[...all]                     159 B         103 kB
+├ ƒ /api/generate                          159 B         103 kB
+├ ƒ /api/health                            159 B         103 kB
+├ ƒ /api/interpret                         159 B         103 kB
+├ ƒ /api/library/liked                     159 B         103 kB
+├ ƒ /api/library/playlists                 159 B         103 kB
+├ ƒ /api/library/playlists/[playlistId]    159 B         103 kB
+├ ƒ /api/playlists                         159 B         103 kB
+├ ƒ /api/playlists/[playlistId]            159 B         103 kB
+├ ƒ /api/playlists/[playlistId]/tracks     159 B         103 kB
+├ ƒ /api/sign-in/spotify                   159 B         103 kB
+├ ƒ /api/spotify/status                    159 B         103 kB
+├ ƒ /api/tracks/search                     159 B         103 kB
+├ ƒ /create                              16.9 kB         126 kB
+├ ƒ /dashboard                             164 B         106 kB
+├ ƒ /playlists                             164 B         106 kB
+└ ƒ /playlists/[playlistId]              2.74 kB         112 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/255-73938ce8a8eac1ad.js       46.6 kB
+  ├ chunks/4bd1b696-c023c6e3521b1417.js  54.2 kB
+  └ other shared chunks (total)          1.92 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

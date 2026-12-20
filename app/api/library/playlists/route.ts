@@ -9,10 +9,7 @@ export const runtime = "nodejs";
 export async function GET() {
   try {
     const { token } = await requireSpotify();
-    const [me, page] = await Promise.all([
-      getMe(token),
-      getMyPlaylists(token, { limit: 50 }),
-    ]);
+    const [me, page] = await Promise.all([getMe(token), getMyPlaylists(token, { limit: 50 })]);
     // Playlist contents are only readable for playlists the user owns or
     // collaborates on, so only those are offered as a track source.
     const usable = page.items.filter(

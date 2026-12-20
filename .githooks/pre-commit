@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+bun run lint
+bun run typecheck
+bun test

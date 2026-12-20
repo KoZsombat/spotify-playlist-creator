@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import type { Intent } from "@/lib/types";
 
 const ENERGY_LABEL = (energy: number) =>
@@ -8,25 +9,23 @@ const ENERGY_LABEL = (energy: number) =>
 export function IntentChips({ intent }: { intent: Intent }) {
   const positives = intent.evidence.filter((item) => item.kind !== "energy");
   const exclusions = [
-    ...intent.excludeTags.map((tag) => ({ label: `no ${tag}`, kind: "exclude" })),
-    ...intent.excludeKeywords.map((keyword) => ({ label: `no ${keyword}`, kind: "exclude" })),
+    ...intent.excludeTags.map((tag) => ({ label: tag, kind: "exclude" })),
+    ...intent.excludeKeywords.map((keyword) => ({ label: keyword, kind: "exclude" })),
   ];
+  const energyPercent = Math.round(intent.energy * 100);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div>
-        <p className="text-[10px] uppercase tracking-[0.18em] text-muted">What I hear</p>
+        <p className="text-xs font-medium text-muted">What the brief says</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {positives.length === 0 ? (
-            <span className="text-xs text-muted">
-              Nothing specific yet — mention genres, moods, eras or an occasion.
+            <span className="text-xs leading-relaxed text-muted">
+              Nothing specific yet. Mention genres, moods, eras or an occasion.
             </span>
           ) : (
             positives.map((item, index) => (
-              <span
-                key={`${item.kind}-${item.label}-${index}`}
-                className="chip-accent"
-              >
+              <span key={`${item.kind}-${item.label}-${index}`} className="chip-accent">
                 {item.label}
               </span>
             ))
@@ -36,15 +35,11 @@ export function IntentChips({ intent }: { intent: Intent }) {
 
       {exclusions.length > 0 ? (
         <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
-            Keeping out
-          </p>
+          <p className="text-xs font-medium text-muted">Excluded</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {exclusions.map((item, index) => (
-              <span
-                key={`${item.label}-${index}`}
-                className="chip border-danger/30 bg-danger/10 text-danger"
-              >
+              <span key={`${item.label}-${index}`} className="chip bg-danger/10 text-danger">
+                <X className="size-3 shrink-0" aria-hidden="true" />
                 {item.label}
               </span>
             ))}
@@ -53,14 +48,22 @@ export function IntentChips({ intent }: { intent: Intent }) {
       ) : null}
 
       <div>
-        <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted">
-          <span>Energy</span>
+        <div className="flex items-center justify-between gap-2 text-xs text-muted">
+          <span className="font-medium">Energy</span>
           <span>{ENERGY_LABEL(intent.energy)}</span>
         </div>
-        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
+        <div
+          role="progressbar"
+          aria-label="Energy"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={energyPercent}
+          aria-valuetext={ENERGY_LABEL(intent.energy)}
+          className="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-surface-3"
+        >
           <div
-            className="h-full rounded-full bg-accent transition-[width]"
-            style={{ width: `${Math.round(intent.energy * 100)}%` }}
+            className="h-full rounded-pill bg-main transition-[width] duration-150 motion-reduce:transition-none"
+            style={{ width: `${energyPercent}%` }}
           />
         </div>
       </div>

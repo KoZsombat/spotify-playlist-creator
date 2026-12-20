@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PlaylistCard } from "@/components/playlist-card";
+import { SignInButton } from "@/components/sign-in-button";
 import { listCreations } from "@/lib/creations";
 import { formatDate } from "@/lib/client-utils";
 import { getSession, getSpotifyAccessToken } from "@/lib/session";
@@ -19,11 +20,13 @@ export default async function PlaylistsPage() {
   const creations = await listCreations(user.id);
 
   let library: PlaylistSummaryDTO[] = [];
+  let libraryTotal: number | null = null;
   let error: string | null = null;
   try {
     const token = await getSpotifyAccessToken(user.id);
     const page = await getMyPlaylists(token, { limit: 50 });
     library = page.items.map(toPlaylistSummary);
+    libraryTotal = page.total;
   } catch (cause) {
     error =
       cause instanceof SpotifyError
@@ -31,39 +34,60 @@ export default async function PlaylistsPage() {
         : "Could not load your Spotify library. Try signing in again.";
   }
 
+  const libraryCountLabel =
+    libraryTotal === null
+      ? null
+      : library.length < libraryTotal
+        ? `Showing ${library.length} of ${libraryTotal}`
+        : `${libraryTotal} ${libraryTotal === 1 ? "playlist" : "playlists"}`;
+
   return (
     <div className="space-y-10">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="eyebrow">Playlists</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Your library</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">
+          <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-display-sm">
+            Your library
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
             Edit details, remove tracks, or start a new playlist from a description.
           </p>
         </div>
         <Link href="/create" className="btn-primary shrink-0">
-          <Plus className="size-4" />
+          <Plus className="size-4" aria-hidden="true" />
           New playlist
         </Link>
       </header>
 
       <section>
-        <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-muted">
-          Created with Crate
-        </h2>
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">Created with Crate</h2>
+            <p className="text-xs text-muted">Every playlist this app created on your account.</p>
+          </div>
+          <span className="shrink-0 text-xs text-muted">
+            {creations.length} {creations.length === 1 ? "playlist" : "playlists"}
+          </span>
+        </div>
         {creations.length === 0 ? (
-          <p className="card mt-3 p-4 text-xs text-muted">
-            None yet. The creator is one click away.
-          </p>
+          <div className="mt-4 rounded-panel bg-surface p-6">
+            <p className="text-sm font-medium">No playlists created with Crate yet.</p>
+            <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">
+              Describe a vibe, add a few anchor tracks, and publish your first playlist.
+            </p>
+            <Link href="/create" className="btn-primary btn-sm mt-4 h-11 sm:h-9">
+              Start the creator
+            </Link>
+          </div>
         ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {creations.map((creation) => (
               <PlaylistCard
                 key={creation.id}
                 href={`/playlists/${creation.spotifyPlaylistId}`}
                 title={creation.title}
                 description={creation.description}
-                meta={`${creation.trackCount} tracks · ${formatDate(creation.createdAt)}`}
+                meta={`${creation.trackCount} tracks, ${formatDate(creation.createdAt)}`}
                 badge={creation.visibility}
               />
             ))}
@@ -72,19 +96,35 @@ export default async function PlaylistsPage() {
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-muted">
-          Spotify library
-        </h2>
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">Spotify library</h2>
+            <p className="text-xs text-muted">Fetched live from Spotify.</p>
+          </div>
+          {libraryCountLabel ? (
+            <span className="shrink-0 text-xs text-muted">{libraryCountLabel}</span>
+          ) : null}
+        </div>
         {error ? (
-          <p className="card mt-3 border-warn/30 bg-warn/[0.04] p-4 text-xs text-warn">
-            {error}
-          </p>
+          <div role="alert" className="mt-4 rounded-panel bg-surface p-5">
+            <p className="text-sm font-medium">Spotify library unavailable</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{error}</p>
+            <div className="mt-4">
+              <SignInButton label="Sign in again" className="btn-primary btn-sm h-11 sm:h-9" />
+            </div>
+          </div>
         ) : library.length === 0 ? (
-          <p className="card mt-3 p-4 text-xs text-muted">
-            No playlists found on this Spotify account.
-          </p>
+          <div className="mt-4 rounded-panel bg-surface p-6">
+            <p className="text-sm font-medium">No playlists found on this Spotify account.</p>
+            <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">
+              Publish a playlist from Crate and it will appear in your Spotify library.
+            </p>
+            <Link href="/create" className="btn-primary btn-sm mt-4 h-11 sm:h-9">
+              New playlist
+            </Link>
+          </div>
         ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {library.map((playlist) => (
               <PlaylistCard
                 key={playlist.id}
@@ -92,8 +132,8 @@ export default async function PlaylistsPage() {
                 title={playlist.name}
                 description={playlist.description}
                 image={playlist.image}
-                meta={`${playlist.trackCount} tracks · ${playlist.ownerName}`}
-                badge={playlist.isPublic ? "public" : "private"}
+                meta={`${playlist.trackCount} tracks, ${playlist.ownerName}`}
+                badge={playlist.isPublic ? "Public" : "Private"}
               />
             ))}
           </div>

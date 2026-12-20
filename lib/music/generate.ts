@@ -2,7 +2,8 @@ import { mapLimit } from "../async";
 import type { SpotifyTrack } from "../spotify/types";
 import type { Intent } from "../types";
 import { containsPhrase } from "./intent";
-import { fallbackQuery, planQueries, type QueryPlan } from "./planner";
+import { planQueries, type QueryPlan } from "./planner";
+import { normalizeName, uniquePrimaryArtistNames } from "./text";
 
 export type TrackSource = {
   search(query: string, limit: number): Promise<SpotifyTrack[]>;
@@ -12,6 +13,7 @@ export type GenerateOptions = {
   intent: Intent;
   source: TrackSource;
   seeds?: readonly SpotifyTrack[];
+  relatedArtists?: readonly string[];
   limit?: number;
   includeSeeds?: boolean;
   concurrency?: number;
@@ -24,6 +26,7 @@ export type GeneratedPlaylist = {
     candidates: number;
     sourceTracks: number;
     artistCap: number;
+    warnings: string[];
   };
 };
 
@@ -38,18 +41,15 @@ type Scored = { track: SpotifyTrack; score: number; groups: Candidate["groups"] 
 
 const GROUP_ORDER: QueryPlan["group"][] = [
   "seed",
+  "related",
   "genre",
-  "language",
   "keyword",
   "era",
-  "deep",
   "fallback",
 ];
 
-const normalizeName = (value: string) =>
-  value.normalize("NFKD").toLowerCase().replace(/\s+/g, " ").trim();
-
-const trackKey = (track: SpotifyTrack) => `${track.name.toLowerCase()}|${track.artists[0]?.id ?? ""}`;
+const trackKey = (track: SpotifyTrack) =>
+  `${track.name.toLowerCase()}|${track.artists[0]?.id ?? ""}`;
 
 function primaryArtist(track: SpotifyTrack) {
   return track.artists[0];
@@ -58,6 +58,13 @@ function primaryArtist(track: SpotifyTrack) {
 function isAllowed(track: SpotifyTrack, intent: Intent): boolean {
   if (track.is_local || !track.id) return false;
   if (!intent.explicitAllowed && track.explicit) return false;
+
+  if (intent.yearRange) {
+    const rawYear = (track.album.release_date ?? "").slice(0, 4);
+    const year = rawYear.length === 4 ? Number(rawYear) : Number.NaN;
+    const [start, end] = intent.yearRange;
+    if (!Number.isFinite(year) || year < start || year > end) return false;
+  }
 
   const artists = track.artists.map((artist) => normalizeName(artist.name));
   if (
@@ -86,6 +93,7 @@ function isAllowed(track: SpotifyTrack, intent: Intent): boolean {
 
 type ScoreContext = {
   seedArtists: Set<string>;
+  relatedArtists: Set<string>;
   seedAlbums: Set<string>;
   intent: Intent;
 };
@@ -99,12 +107,6 @@ function scoreCandidate(candidate: Candidate, context: ScoreContext): number {
   for (const weight of groups.values()) groupTotal += weight;
   score += Math.min(groupTotal, 1.9);
 
-  const year = Number((track.album.release_date ?? "").slice(0, 4));
-  if (intent.yearRange && Number.isFinite(year) && year > 1900) {
-    const [start, end] = intent.yearRange;
-    score += year >= start && year <= end ? 0.5 : -0.8;
-  }
-
   // Track popularity was removed from the Web API in February 2026.
   if (typeof track.popularity === "number") {
     score += (1 - Math.abs(track.popularity - intent.popularityTarget) / 100) * 0.6;
@@ -112,13 +114,10 @@ function scoreCandidate(candidate: Candidate, context: ScoreContext): number {
 
   const artistName = normalizeName(primaryArtist(track)?.name ?? "");
   if (context.seedArtists.has(artistName)) score += 0.85;
+  else if (context.relatedArtists.has(artistName)) score += 0.6;
   if (context.seedAlbums.has(normalizeName(track.album.name))) score += 0.3;
 
-  if (
-    intent.includeArtists.some((name) =>
-      containsPhrase(artistName, normalizeName(name)),
-    )
-  ) {
+  if (intent.includeArtists.some((name) => containsPhrase(artistName, normalizeName(name)))) {
     score += 1.4;
   }
 
@@ -177,6 +176,7 @@ export async function generateTracks({
   intent,
   source,
   seeds = [],
+  relatedArtists = [],
   limit = 50,
   includeSeeds = true,
   concurrency = 4,
@@ -192,16 +192,20 @@ export async function generateTracks({
         candidates: 0,
         sourceTracks: seedTracks.length,
         artistCap: observedArtistCap(seedTracks),
+        warnings: [],
       },
     };
   }
-  const seedArtists = new Set(
-    seeds.map((track) => normalizeName(primaryArtist(track)?.name ?? "")).filter(Boolean),
-  );
-  const seedArtistNames = [...seedArtists].filter(Boolean);
+  const seedArtistNames = uniquePrimaryArtistNames(seeds);
+  const seedArtists = new Set(seedArtistNames.map(normalizeName));
   const seedAlbums = new Set(seeds.map((track) => normalizeName(track.album.name)));
+  const relatedArtistSet = new Set(
+    relatedArtists
+      .map((name) => normalizeName(name))
+      .filter((name) => name.length > 0 && !seedArtists.has(name)),
+  );
 
-  const plans = planQueries(intent, seedArtistNames, limit);
+  const plans = planQueries(intent, seedArtistNames, relatedArtists);
   const responses = await mapLimit(plans, concurrency, async (plan) => {
     try {
       // Era slices only widen the pool; 50 hits each halves the request count.
@@ -215,7 +219,14 @@ export async function generateTracks({
 
   const candidates = new Map<string, Candidate>();
   for (const { plan, tracks } of responses) {
-    tracks.forEach((track, index) => {
+    // Spotify's `artist:` filter is fuzzy ("Lush" returns "Lush Lotus").
+    const expectedArtist = plan.artist ? normalizeName(plan.artist) : null;
+    const matchedTracks = expectedArtist
+      ? tracks.filter((track) =>
+          track.artists.some((artist) => normalizeName(artist.name) === expectedArtist),
+        )
+      : tracks;
+    matchedTracks.forEach((track, index) => {
       if (!track?.id) return;
       const existing = candidates.get(track.id);
       if (existing) {
@@ -232,18 +243,13 @@ export async function generateTracks({
     });
   }
 
-  if (candidates.size === 0) {
-    throw new Error(
-      "Spotify returned no tracks for this description. Try broader wording or different genres.",
-    );
-  }
-
   const allowed = [...candidates.values()].filter((candidate) =>
     isAllowed(candidate.track, intent),
   );
 
   const context: ScoreContext = {
     seedArtists,
+    relatedArtists: relatedArtistSet,
     seedAlbums,
     intent,
   };
@@ -279,7 +285,6 @@ export async function generateTracks({
     return true;
   };
 
-  const seedIds = new Set(seedTracks.map((track) => track.id));
   for (const track of seedTracks) {
     const existing = candidates.get(track.id);
     const item: Scored = {
@@ -300,30 +305,15 @@ export async function generateTracks({
     if (chosen.length >= limit) break;
   }
 
-  let candidateCount = candidates.size;
-
+  const tracks = interleave(chosen)
+    .map((item) => item.track)
+    .slice(0, limit);
+  const warnings: string[] = [];
   if (chosen.length < limit) {
-    try {
-      const extra = await source.search(fallbackQuery(intent), 100);
-      candidateCount += extra.length;
-      const extraScored: Scored[] = extra
-        .filter((track) => !seedIds.has(track.id) && isAllowed(track, intent))
-        .map((track) => ({
-          track,
-          groups: new Map<QueryPlan["group"], number>([["fallback", 0.6]]),
-          score: 0,
-        }))
-        .sort((a, b) => (b.track.popularity ?? 0) - (a.track.popularity ?? 0));
-      for (const item of extraScored) {
-        if (chosen.length >= limit) break;
-        addTrack(item, Number.POSITIVE_INFINITY);
-      }
-    } catch {
-      // Fallback is best-effort; a partial playlist is still returned.
-    }
+    warnings.push(
+      `Only ${chosen.length} of ${limit} matching tracks were found; off-brief filler was not added.`,
+    );
   }
-
-  const tracks = interleave(chosen).map((item) => item.track).slice(0, limit);
 
   // Report the real observed maximum instead of the cap that happened to fill the list.
   const artistCap = observedArtistCap(tracks);
@@ -332,9 +322,10 @@ export async function generateTracks({
     tracks,
     stats: {
       queries: plans.length,
-      candidates: candidateCount,
+      candidates: candidates.size,
       sourceTracks: seedTracks.length,
       artistCap,
+      warnings,
     },
   };
 }

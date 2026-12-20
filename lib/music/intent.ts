@@ -97,9 +97,7 @@ function extractExclusions(text: string): Exclusion {
       }
       continue;
     }
-    const words = segment
-      .split(/\s+/)
-      .filter((word) => word.length > 2 && !STOPWORDS.has(word));
+    const words = segment.split(/\s+/).filter((word) => word.length > 2 && !STOPWORDS.has(word));
     if (words.length > 0 && words.length <= 4) {
       exclusions.keywords.push(words.join(" "));
     }
@@ -144,10 +142,14 @@ function yearRangeFrom(text: string): [number, number] | null {
 
   const before = /\b(?:before|pre|pre-|prior to|until)\s+((?:19|20)\d{2})\b/.exec(text);
   const after = /\b(?:after|since|post|post-|from)\s+((?:19|20)\d{2})\b/.exec(text);
+  const openEnded = /\b((?:19|20)\d{2})(?:\s*\+|\s+(?:onwards?|and later|or later|and up)\b)/.exec(
+    text,
+  );
   const single = /\b(?:in|from|of|released in)?\s*((?:19|20)\d{2})\b/.exec(text);
 
   if (before?.[1]) ranges.push([1950, Number(before[1]) - 1]);
   else if (after?.[1]) ranges.push([Number(after[1]), 2026]);
+  else if (openEnded?.[1]) ranges.push([Number(openEnded[1]), 2026]);
   else if (single?.[1]) {
     const year = Number(single[1]);
     ranges.push([year - 1, year + 1]);
@@ -183,23 +185,16 @@ function extractArtists(text: string): string[] {
   return found.slice(0, 6);
 }
 
-function extractKeywords(text: string, claimed: AliasMatch[]): string[] {
+function extractKeywords(text: string): string[] {
   const keywords: string[] = [];
 
-  // Quoted phrases are strong, explicit user intent.
+  // Only phrases the user explicitly quoted may be sent to search; leftover
+  // unquoted words are too ambiguous to become queries.
   for (const match of text.matchAll(/"([^"]{2,40})"/g)) {
     const value = (match[1] ?? "").trim();
     if (value) keywords.push(value);
   }
 
-  const claimedSpans: [number, number][] = claimed.map((c) => [c.start, c.end]);
-  const leftovers = stripSpans(text, claimedSpans);
-  for (const word of leftovers.split(/[^\p{L}\p{N}'-]+/u)) {
-    if (word.length < 4 || STOPWORDS.has(word)) continue;
-    if (keywords.some((key) => key.toLowerCase() === word)) continue;
-    keywords.push(word);
-    if (keywords.length >= 6) break;
-  }
   return keywords;
 }
 
@@ -216,9 +211,7 @@ export function interpretHeuristic(description: string): Intent {
   const artists = extractArtists(positive);
 
   const excludedIds = new Set(exclusions.entries.map((entry) => entry.id));
-  const excludedLabels = new Set(
-    exclusions.entries.map((entry) => entry.label.toLowerCase()),
-  );
+  const excludedLabels = new Set(exclusions.entries.map((entry) => entry.label.toLowerCase()));
   const excludeTags = exclusions.entries.map((entry) => entry.label);
 
   const pick = (group: LexEntry["group"]) =>
@@ -241,10 +234,9 @@ export function interpretHeuristic(description: string): Intent {
       entry.words.map(normalize),
     ),
   );
-  const keywords = extractKeywords(positive, claimed).filter(
+  const keywords = extractKeywords(positive).filter(
     (keyword) =>
-      !excludedLabels.has(keyword.toLowerCase()) &&
-      !languageWords.has(normalize(keyword)),
+      !excludedLabels.has(keyword.toLowerCase()) && !languageWords.has(normalize(keyword)),
   );
 
   const evidence: Intent["evidence"] = [
@@ -260,14 +252,10 @@ export function interpretHeuristic(description: string): Intent {
     evidence.push({ label: `${yearRange[0]}–${yearRange[1]}`, kind: "era" });
   }
 
-  const instrumental = INSTRUMENTAL_TRIGGERS.some((trigger) =>
-    containsPhrase(positive, trigger),
-  );
+  const instrumental = INSTRUMENTAL_TRIGGERS.some((trigger) => containsPhrase(positive, trigger));
   if (instrumental) evidence.push({ label: "instrumental", kind: "filter" });
 
-  const explicitAllowed = !CLEAN_TRIGGERS.some((trigger) =>
-    containsPhrase(positive, trigger),
-  );
+  const explicitAllowed = !CLEAN_TRIGGERS.some((trigger) => containsPhrase(positive, trigger));
   if (!explicitAllowed) evidence.push({ label: "clean", kind: "filter" });
 
   const energy = energyFrom(positive);
@@ -305,8 +293,5 @@ export function summarizeIntent(intent: Intent): string {
     intent.instrumental ? "instrumental" : "",
     ENERGY_LABEL(intent.energy),
   ].filter(Boolean);
-  return parts.length > 0
-    ? parts.join(" · ")
-    : "Broad mix · nothing narrowed down yet";
+  return parts.length > 0 ? parts.join(" · ") : "Broad mix · nothing narrowed down yet";
 }
-

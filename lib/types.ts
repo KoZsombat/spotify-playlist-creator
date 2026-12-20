@@ -65,11 +65,19 @@ export type GenerateStats = {
   candidates: number;
   sourceTracks: number;
   artistCap: number;
+  warnings: string[];
 };
+
+export type MatchSource = "llm" | "deezer" | "none";
 
 export type GenerateResult = {
   tracks: TrackDTO[];
   intent: Intent;
   engine: "llm" | "heuristic";
   stats: GenerateStats;
+  match: {
+    mode: "smart" | "local";
+    source: MatchSource;
+    relatedArtists: number;
+  };
 };

@@ -1,20 +1,10 @@
 "use client";
 
 import { ExternalLink, Pause, Play, X } from "lucide-react";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { TrackDTO } from "@/lib/types";
 
-export type PlayableTrack = Pick<
-  TrackDTO,
-  "id" | "name" | "artists" | "albumImage" | "url"
->;
+export type PlayableTrack = Pick<TrackDTO, "id" | "name" | "artists" | "albumImage" | "url">;
 
 type SpotifyController = {
   play: () => unknown;
@@ -153,37 +143,42 @@ export function TrackPlayerProvider({ children }: { children: React.ReactNode })
     <PlayerContext.Provider value={{ currentId, playing, toggle }}>
       {children}
       {current ? (
-        <div className="fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-md rounded-2xl border border-border bg-surface/95 p-3 shadow-2xl backdrop-blur sm:inset-x-auto sm:right-6 sm:w-[380px]">
+        <div className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 rounded-panel bg-surface-2 p-3 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[380px]">
           <div className="flex items-center gap-3">
-            <div className="size-10 shrink-0 overflow-hidden rounded-md bg-surface-3">
+            <div className="size-10 shrink-0 overflow-hidden rounded-control bg-surface-3">
               {current.albumImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={current.albumImage} alt="" className="size-full object-cover" />
+                <img
+                  src={current.albumImage}
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="size-full object-cover"
+                />
               ) : null}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-medium">{current.name}</p>
-              <p className="truncate text-[11px] text-muted">{current.artists}</p>
+              <p className="truncate text-sm font-medium">{current.name}</p>
+              <p className="truncate text-xs text-muted">{current.artists}</p>
             </div>
             <a
               href={current.url}
               target="_blank"
               rel="noreferrer"
               aria-label="Open in Spotify"
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface-3 hover:text-fg"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-pill text-muted transition-colors duration-150 hover:bg-surface-3 hover:text-fg motion-reduce:transition-none sm:size-8"
             >
-              <ExternalLink className="size-3.5" />
+              <ExternalLink className="size-4 sm:size-3.5" aria-hidden="true" />
             </a>
             <button
               type="button"
               aria-label="Close player"
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface-3 hover:text-danger"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-pill text-muted transition-colors duration-150 hover:bg-surface-3 hover:text-danger motion-reduce:transition-none sm:size-8"
               onClick={close}
             >
-              <X className="size-3.5" />
+              <X className="size-4 sm:size-3.5" aria-hidden="true" />
             </button>
           </div>
-          <div ref={hostRef} className="mt-2 h-20 overflow-hidden rounded-lg" />
+          <div ref={hostRef} className="mt-2 h-20 overflow-hidden rounded-control" />
         </div>
       ) : null}
     </PlayerContext.Provider>
@@ -205,11 +200,11 @@ export function PlayTrackButton({
       type="button"
       aria-label={`${active && playing ? "Pause" : "Play"} ${track.name}`}
       aria-pressed={active && playing}
-      className={`grid shrink-0 place-items-center rounded-full transition ${
-        size === "md" ? "size-8" : "size-7"
+      className={`inline-flex shrink-0 items-center justify-center rounded-pill transition-colors duration-150 motion-reduce:transition-none ${
+        size === "md" ? "size-11 sm:size-8" : "size-11 sm:size-7"
       } ${
         active
-          ? "bg-accent text-bg hover:opacity-90"
+          ? "bg-main text-on-main hover:bg-main-hover"
           : "text-muted hover:bg-surface-3 hover:text-fg"
       }`}
       onClick={(event) => {
@@ -217,7 +212,7 @@ export function PlayTrackButton({
         toggle(track);
       }}
     >
-      <Icon className={size === "md" ? "size-4" : "size-3.5"} />
+      <Icon className={size === "md" ? "size-4" : "size-3.5"} aria-hidden="true" />
     </button>
   );
 }

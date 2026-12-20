@@ -1,7 +1,6 @@
 import { Pool } from "pg";
 
-const DEFAULT_DATABASE_URL =
-  "postgres://playlist:playlist@127.0.0.1:5433/playlist_creator";
+const DEFAULT_DATABASE_URL = "postgres://playlist:playlist@127.0.0.1:5433/playlist_creator";
 
 const globalForDb = globalThis as unknown as { __pool?: Pool };
 
@@ -18,10 +17,10 @@ export function getPool(): Pool {
     const connectionString = process.env.DATABASE_URL?.trim();
     const usesPgEnv = Boolean(
       process.env.PGHOST ||
-        process.env.PGPORT ||
-        process.env.PGUSER ||
-        process.env.PGPASSWORD ||
-        process.env.PGDATABASE,
+      process.env.PGPORT ||
+      process.env.PGUSER ||
+      process.env.PGPASSWORD ||
+      process.env.PGDATABASE,
     );
     globalForDb.__pool = new Pool({
       ...(connectionString

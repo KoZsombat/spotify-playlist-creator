@@ -15,7 +15,7 @@ export function SignInButton({
 }) {
   return (
     <a href={href} className={className}>
-      <LogIn className="size-4" />
+      <LogIn className="size-4" aria-hidden="true" />
       {label}
     </a>
   );

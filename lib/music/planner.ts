@@ -3,17 +3,22 @@ import { LEXICON } from "./lexicon";
 
 export type QueryPlan = {
   q: string;
-  group: "seed" | "genre" | "language" | "keyword" | "era" | "deep" | "fallback";
+  group: "seed" | "related" | "genre" | "keyword" | "era" | "fallback";
   weight: number;
+  /** Exact artist expected from an `artist:` field query; results are validated against it. */
+  artist?: string;
 };
 
 const MAX_QUERIES = 18;
+const MAX_SEED_ARTIST_QUERIES = 8;
+const MAX_RELATED_ARTIST_QUERIES = 6;
 
-function yearFilter(intent: Intent): string | null {
-  if (!intent.yearRange) return null;
-  const [start, end] = intent.yearRange;
-  return end - start <= 24 ? `year:${start}-${end}` : null;
-}
+/** Spotify quoted fields cannot carry quotes or line breaks safely. */
+const cleanQueryText = (value: string) =>
+  value
+    .replace(/["\\\r\n\t]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /**
  * Spotify's `genre:` field matches track metadata instead of names, so the
@@ -25,88 +30,141 @@ const genreTag = (label: string) => {
   return entry?.spotifyTag ?? label;
 };
 
-const genreQuery = (label: string) => `genre:"${genreTag(label)}"`;
+const genreQuery = (label: string) => {
+  const tag = cleanQueryText(genreTag(label));
+  return tag ? `genre:"${tag}"` : "";
+};
+
+function decadeSlices([start, end]: [number, number]): [number, number][] {
+  const slices: [number, number][] = [];
+  for (let decade = Math.floor(start / 10) * 10; decade <= end; decade += 10) {
+    const sliceStart = Math.max(start, decade);
+    const sliceEnd = Math.min(end, decade + 9);
+    if (sliceStart <= sliceEnd) slices.push([sliceStart, sliceEnd]);
+  }
+  return slices;
+}
 
 /**
  * Spotify-search-shaped queries. Weights feed the scorer: a track found by a
  * seed-artist query is a stronger signal than one found by a loose keyword.
  *
- * Moods and occasions are deliberately not sent to search: Spotify has no mood
- * metadata left, so "coding" or "nostalgic" as a query only matches track
- * titles that happen to contain the word.
+ * Moods, occasions, languages and instrumental are deliberately not sent to
+ * search: Spotify has no metadata for them, so they only match track titles
+ * that happen to contain the word. Only field-filtered queries and explicit
+ * quoted phrases are issued; the generic catalog fallback runs only when the
+ * brief has no structured intent at all.
  */
 export function planQueries(
   intent: Intent,
   seedArtists: readonly string[] = [],
-  targetTracks = 50,
+  relatedArtists: readonly string[] = [],
 ): QueryPlan[] {
   const plans: QueryPlan[] = [];
   const seen = new Set<string>();
-  const year = yearFilter(intent);
-  const genres = intent.genres.slice(0, 3);
+  const genres = intent.genres
+    .map((genre) => genre.trim())
+    .filter(Boolean)
+    .slice(0, 3);
   const primary = genres[0];
+  const primaryQuery = primary ? genreQuery(primary) : "";
+  const range = intent.yearRange;
+  const shortRange = range !== null && range[1] - range[0] <= 24;
+  const yearFilter = shortRange && range ? `year:${range[0]}-${range[1]}` : null;
 
-  const add = (q: string, group: QueryPlan["group"], weight: number) => {
+  const add = (q: string, group: QueryPlan["group"], weight: number, artist?: string): boolean => {
     const cleaned = q.replace(/\s+/g, " ").trim();
-    if (!cleaned) return;
+    if (!cleaned || plans.length >= MAX_QUERIES) return false;
     const key = cleaned.toLowerCase();
-    if (seen.has(key)) return;
+    if (seen.has(key)) return false;
     seen.add(key);
-    plans.push({ q: cleaned, group, weight });
+    plans.push({ q: cleaned, group, weight, ...(artist ? { artist } : {}) });
+    return true;
   };
 
-  for (const artist of seedArtists.slice(0, 3)) {
-    add(`artist:"${artist}"`, "seed", 1.3);
+  const artistQuery = (artist: string) => {
+    const safe = cleanQueryText(artist);
+    if (!safe) return "";
+    return yearFilter ? `artist:"${safe}" ${yearFilter}` : `artist:"${safe}"`;
+  };
+
+  const seedKeys = new Set<string>();
+  for (const rawArtist of seedArtists) {
+    const artist = cleanQueryText(rawArtist);
+    const key = artist.toLowerCase();
+    if (!key) continue;
+    seedKeys.add(key);
+    if (seedKeys.size > MAX_SEED_ARTIST_QUERIES) continue;
+    add(artistQuery(artist), "seed", 1.3, artist);
   }
 
-  for (const genre of genres) {
-    const query = genreQuery(genre);
-    add(query, "genre", 1);
-    if (year) add(`${query} ${year}`, "genre", 1.05);
-    if (intent.instrumental) add(`${query} instrumental`, "genre", 1.1);
+  let relatedCount = 0;
+  for (const rawArtist of relatedArtists) {
+    const artist = cleanQueryText(rawArtist);
+    const key = artist.toLowerCase();
+    if (!artist || seedKeys.has(key) || relatedCount >= MAX_RELATED_ARTIST_QUERIES) {
+      continue;
+    }
+    if (!add(artistQuery(artist), "related", 1.2, artist)) continue;
+    seedKeys.add(key);
+    relatedCount++;
   }
 
-  for (const language of intent.languages.slice(0, 2)) {
-    add(primary ? `${language} ${primary}` : `${language} songs`, "language", 0.9);
-  }
+  const slices = range && !shortRange ? decadeSlices(range) : [];
+  const reservedKeywords = Math.min(intent.keywords.length, 3);
+  let sliceBudget = Math.max(0, MAX_QUERIES - plans.length - reservedKeywords);
 
-  for (const keyword of intent.keywords.slice(0, 3)) {
-    add(primary ? `${keyword} ${primary}` : keyword, "keyword", 0.65);
-  }
-
-  // Spotify returns at most 100 hits per query, so large playlists need extra
-  // era slices of the same genre to build a candidate pool big enough.
-  if (targetTracks > 100) {
-    const currentYear = new Date().getFullYear();
-    for (const genre of genres.slice(0, 2)) {
-      const query = genreQuery(genre);
-      for (let offset = 0; offset < 4; offset++) {
-        const end = currentYear - offset * 10;
-        const start = end - 9;
-        add(`${query} year:${start}-${end}`, "era", 0.85);
+  if (genres.length > 0) {
+    if (!range) {
+      for (const genre of genres) {
+        const query = genreQuery(genre);
+        if (query) add(query, "genre", 1);
+      }
+    } else if (shortRange) {
+      for (const genre of genres) {
+        const query = genreQuery(genre);
+        if (query) add(`${query} ${yearFilter}`, "genre", 1.05);
+      }
+    } else {
+      // Wide ranges are sliced into `year:` queries Spotify can actually use.
+      outer: for (const genre of genres) {
+        const query = genreQuery(genre);
+        if (!query) continue;
+        for (const [start, end] of slices) {
+          if (sliceBudget <= 0) break outer;
+          const added = add(`${query} year:${start}-${end}`, "era", 0.9);
+          if (added) sliceBudget--;
+        }
+      }
+    }
+  } else if (range) {
+    // Era-only briefs still use field filters instead of the generic catalog fallback.
+    if (shortRange) {
+      add(`year:${range[0]}-${range[1]}`, "era", 0.9);
+    } else {
+      for (const [start, end] of slices) {
+        if (sliceBudget <= 0) break;
+        if (add(`year:${start}-${end}`, "era", 0.9)) sliceBudget--;
       }
     }
   }
 
-  if (year && plans.every((plan) => !plan.q.includes("year:"))) {
-    const decade = Math.floor((intent.yearRange?.[0] ?? 2000) / 10) * 10;
-    add(primary ? `${genreQuery(primary)} ${decade}s` : `${decade}s hits`, "era", 0.75);
+  for (const rawKeyword of intent.keywords.slice(0, 3)) {
+    const keyword = cleanQueryText(rawKeyword.replace(/"/g, ""));
+    if (!keyword) continue;
+    add(primaryQuery ? `"${keyword}" ${primaryQuery}` : `"${keyword}"`, "keyword", 0.7);
   }
 
-  if (intent.popularityTarget <= 45) {
-    add(primary ? `${genreQuery(primary)} tag:hipster` : "tag:hipster", "deep", 0.55);
-  }
-
-  if (plans.length === 0) {
+  const hasStructuredIntent =
+    genres.length > 0 ||
+    intent.keywords.length > 0 ||
+    range !== null ||
+    seedKeys.size > 0 ||
+    relatedCount > 0;
+  if (plans.length === 0 && !hasStructuredIntent) {
     add("popular hits", "fallback", 0.6);
     add("indie mix", "fallback", 0.55);
   }
 
-  return plans.slice(0, MAX_QUERIES);
-}
-
-/** Last-resort broad query when the planned searches cannot fill the playlist. */
-export function fallbackQuery(intent: Intent): string {
-  const parts = [intent.genres[0], intent.keywords[0]].filter(Boolean);
-  return parts.length > 0 ? `${parts.join(" ")} hits` : "popular songs";
+  return plans;
 }

@@ -1,71 +1,170 @@
 @import "tailwindcss";
 
-@theme {
-  --color-bg: #08090c;
-  --color-surface: #0f1015;
-  --color-surface-2: #161821;
-  --color-surface-3: #1d202a;
-  --color-border: #242733;
-  --color-fg: #f3f4f6;
-  --color-muted: #9aa1ae;
-  --color-accent: #1ed760;
-  --color-accent-soft: #9ff0bc;
-  --color-danger: #f87171;
-  --color-warn: #fbbf24;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+:root {
+  color-scheme: dark;
+
+  /* Neutrals: dark-only, very low chroma green tint */
+  --bg: #0d0f0e;
+  --bg-subtle: #121413;
+  --surface: #171918;
+  --surface-2: #1e211f;
+  --surface-3: #262a27;
+
+  /* Ink */
+  --fg: #eff0ef;
+  --muted: #a4ada7;
+
+  /* Main: Spotify green #1ED760; supporting tones derived with
+     palette.py --main "#1ED760" --tonal (dark) */
+  --main: #1ed760;
+  --main-hover: #54de85;
+  --main-subtle: #143d23;
+  --on-main: #0d0f0e;
+  --accent: #1ed760;
+  --accent-soft: #bedfca;
+  --tone-accent: #87e8aa;
+  --tone-light: #bedfca;
+  --tone-dark: #0b5225;
+
+  /* Status */
+  --danger: #f36871;
+  --warn: #f0b44c;
+  --success: #61d19d;
+  --info: #68a4f3;
+
+  /* Type: system stack only, no remote fonts */
+  --font-body:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-code: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+
+  /* Scale: 4px base; spacing 1=4, 2=8, 3=12, 4=16, 6=24, 8=32, 12=48, 16=64, 24=96 */
+  --space-unit: 4px;
+
+  /* Radius ladder: max four (0, control, panel, pill) */
+  --r-control: 8px;
+  --r-panel: 16px;
+  --r-pill: 9999px;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+
+  --color-main: var(--main);
+  --color-main-hover: var(--main-hover);
+  --color-main-subtle: var(--main-subtle);
+  --color-on-main: var(--on-main);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-tone-accent: var(--tone-accent);
+  --color-tone-light: var(--tone-light);
+  --color-tone-dark: var(--tone-dark);
+
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-success: var(--success);
+  --color-info: var(--info);
+
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-code);
+  --spacing: var(--space-unit);
+
+  --radius-control: var(--r-control);
+  --radius-panel: var(--r-panel);
+  --radius-pill: var(--r-pill);
+
+  /* Comfortable app scale: 12 / 14 / 16 / 20 / 24, display 32 / 48 / 64 */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.25;
+  --text-display-sm: 2rem;
+  --text-display-sm--line-height: 1.15;
+  --text-display: 3rem;
+  --text-display--line-height: 1.05;
+  --text-display-lg: 4rem;
+  --text-display-lg--line-height: 1.02;
 }
 
 @layer base {
   html {
     color-scheme: dark;
-    scroll-behavior: smooth;
   }
 
   body {
     @apply bg-bg text-fg antialiased;
-    background-image:
-      radial-gradient(60rem 40rem at 15% -10%, rgba(30, 215, 96, 0.09), transparent 60%),
-      radial-gradient(50rem 35rem at 90% 0%, rgba(88, 101, 242, 0.08), transparent 55%);
-    background-attachment: fixed;
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--color-accent) 35%, transparent);
-    color: #04120a;
+    background: var(--main);
+    color: var(--on-main);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--main);
+    outline-offset: 2px;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-surface-3) transparent;
+    scrollbar-color: var(--surface-3) transparent;
+  }
+
+  @media (max-width: 639px) {
+    body:has([data-mobile-tabbar]) main {
+      padding-bottom: 96px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-border bg-surface;
+    @apply rounded-panel bg-surface;
   }
 
   .btn,
   .btn-primary,
   .btn-ghost,
   .btn-danger {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2
-      focus-visible:ring-offset-bg disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-pill px-5 text-sm
+      font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-primary {
-    @apply bg-accent text-[#04120a] hover:brightness-110;
+    @apply bg-main text-on-main hover:bg-main-hover active:bg-main;
   }
 
   .btn-ghost {
-    @apply border border-border bg-transparent text-fg hover:bg-surface-2;
+    @apply bg-transparent text-fg hover:bg-surface-2 active:bg-surface-3;
   }
 
   .btn-danger {
-    @apply border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20;
+    @apply bg-danger/15 text-danger hover:bg-danger/25 active:bg-danger/25;
   }
 
   .btn-sm {
@@ -73,35 +172,36 @@
   }
 
   .input {
-    @apply w-full rounded-xl border border-border bg-bg/70 px-4 py-3 text-sm text-fg outline-none
-      transition placeholder:text-muted/70 focus:border-accent/60 focus:ring-2 focus:ring-accent/15;
+    @apply w-full rounded-control bg-surface-2 px-4 py-3 text-sm text-fg transition-colors duration-150
+      placeholder:text-muted focus:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .select {
-    @apply w-full appearance-none truncate rounded-xl border border-border bg-bg/70 py-3 pl-4 pr-11
-      text-sm text-fg outline-none transition focus:border-accent/60 focus:ring-2 focus:ring-accent/15
-      disabled:cursor-not-allowed disabled:opacity-60;
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa1ae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    @apply w-full appearance-none truncate rounded-control bg-surface-2 py-3 pr-10 pl-4 text-sm text-fg
+      transition-colors duration-150 focus:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-60;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2387E8AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 0.9rem center;
-    background-size: 1rem 1rem;
+    background-position: right 14px center;
+    background-size: 16px 16px;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1
-      text-xs font-medium text-fg/90;
+    @apply inline-flex items-center gap-1.5 rounded-pill bg-surface-2 px-3 py-1 text-xs font-medium text-fg;
   }
 
   .chip-accent {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1
-      text-xs font-medium text-accent-soft;
+    @apply inline-flex items-center gap-1.5 rounded-pill bg-main-subtle px-3 py-1 text-xs font-medium text-tone-accent;
   }
 
   .label {
-    @apply mb-1.5 block text-xs font-medium uppercase tracking-[0.14em] text-muted;
+    @apply mb-1.5 block text-xs font-medium leading-none text-muted;
   }
 
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.22em] text-accent/80;
+    @apply text-xs font-medium leading-none text-tone-accent;
+  }
+
+  .tab-bar {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
 }

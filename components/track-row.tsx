@@ -13,51 +13,56 @@ export function TrackRow({
   action?: ReactNode;
 }) {
   return (
-    <div className="group flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-surface-2">
+    <div className="group flex items-center gap-2.5 rounded-control px-2 py-2 transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none sm:gap-3 sm:px-3">
       {index !== undefined ? (
-        <span className="w-5 shrink-0 text-right font-mono text-[11px] text-muted">
+        <span className="hidden w-5 shrink-0 text-right font-mono text-xs tabular-nums text-muted sm:block">
           {index}
         </span>
       ) : null}
       <PlayTrackButton track={track} size="md" />
-      <div className="size-10 shrink-0 overflow-hidden rounded-md bg-surface-3">
+      <div className="size-10 shrink-0 overflow-hidden rounded-control bg-surface-3">
         {track.albumImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={track.albumImage}
             alt=""
+            width={40}
+            height={40}
             loading="lazy"
             className="size-full object-cover"
           />
         ) : null}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <a
             href={track.url}
             target="_blank"
             rel="noreferrer"
-            className="truncate text-sm font-medium hover:text-accent-soft"
+            title={`${track.name} by ${track.artists} — open in Spotify`}
+            aria-label={`${track.name} by ${track.artists}. Open in Spotify`}
+            className="inline-flex min-h-11 min-w-0 items-center text-sm font-medium transition-colors duration-150 hover:text-tone-accent motion-reduce:transition-none sm:min-h-0"
           >
-            {track.name}
+            <span className="truncate">{track.name}</span>
           </a>
           {track.explicit ? (
-            <span className="rounded bg-surface-3 px-1 font-mono text-[9px] text-muted">
-              E
+            <span
+              title="Explicit"
+              className="inline-flex shrink-0 items-center rounded-pill bg-surface-3 px-1.5 text-xs font-medium leading-5 text-muted"
+            >
+              <span aria-hidden="true">E</span>
+              <span className="sr-only">Explicit</span>
             </span>
           ) : null}
         </div>
         <p className="truncate text-xs text-muted">{track.artists}</p>
       </div>
-      <p className="hidden max-w-48 truncate text-xs text-muted md:block">
-        {track.album}
-      </p>
+      <p className="hidden max-w-48 truncate text-xs text-muted md:block">{track.album}</p>
       {track.year ? (
-        <span className="hidden w-10 text-right font-mono text-[11px] text-muted sm:block">
+        <span className="hidden w-10 shrink-0 text-right font-mono text-xs tabular-nums text-muted sm:block">
           {track.year}
         </span>
       ) : null}
-      <span className="w-9 text-right font-mono text-[11px] text-muted">
+      <span className="hidden w-9 shrink-0 text-right font-mono text-xs tabular-nums text-muted sm:block">
         {formatDuration(track.durationMs)}
       </span>
       {action}

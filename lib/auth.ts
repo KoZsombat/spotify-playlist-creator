@@ -15,9 +15,10 @@ export const spotifyConfigured = Boolean(
   process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET,
 );
 
-export const publicOrigin = (
-  process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000"
-).replace(/\/+$/, "");
+export const publicOrigin = (process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000").replace(
+  /\/+$/,
+  "",
+);
 
 const authOptions = {
   baseURL: publicOrigin,

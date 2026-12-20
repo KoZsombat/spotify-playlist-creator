@@ -18,11 +18,7 @@ const bodySchema = z.object({
   trackIds: z.array(z.string().regex(ID, "Invalid track id")).min(1).max(200),
 });
 
-async function refreshCount(
-  token: string,
-  userId: string,
-  playlistId: string,
-): Promise<number> {
+async function refreshCount(token: string, userId: string, playlistId: string): Promise<number> {
   const playlist = await getPlaylist(token, playlistId);
   const trackCount = playlist.items?.total ?? playlist.tracks?.total ?? 0;
   await updateCreationMeta(userId, playlistId, { trackCount });
