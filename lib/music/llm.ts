@@ -24,7 +24,20 @@ const llmIntentSchema = z.object({
 
 export type LlmIntent = z.infer<typeof llmIntentSchema>;
 
+export type LlmDeps = {
+  fetchImpl?: typeof fetch;
+  llmKey?: string | null;
+  llmBaseUrl?: string;
+  llmModel?: string;
+};
+
 export const llmEnabled = Boolean(process.env.LLM_API_KEY);
+
+export function resolveLlmKey(deps: LlmDeps = {}): string | null {
+  const raw = deps.llmKey !== undefined ? deps.llmKey : process.env.LLM_API_KEY;
+  const key = raw?.trim();
+  return key ? key : null;
+}
 
 const SYSTEM_PROMPT = `You turn a listener's free-form description into structured search intent for the Spotify catalog.
 Reply with a single JSON object, no markdown, no commentary. Shape:
@@ -72,17 +85,24 @@ export function extractJsonObject(content: string): unknown {
 export async function interpretWithLLM(
   description: string,
   fallback: Intent,
+  deps: LlmDeps = {},
 ): Promise<Intent | null> {
-  if (!llmEnabled) return null;
+  const key = resolveLlmKey(deps);
+  if (!key) return null;
 
-  const baseUrl = (process.env.LLM_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
-  const model = process.env.LLM_MODEL ?? "gpt-4o-mini";
+  const baseUrl = (
+    deps.llmBaseUrl ??
+    process.env.LLM_BASE_URL ??
+    "https://api.openai.com/v1"
+  ).replace(/\/$/, "");
+  const model = deps.llmModel ?? process.env.LLM_MODEL ?? "gpt-4o-mini";
+  const fetchImpl = deps.fetchImpl ?? fetch;
 
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
+    const response = await fetchImpl(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${process.env.LLM_API_KEY}`,
+        Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
