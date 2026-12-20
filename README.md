@@ -116,7 +116,13 @@ error otherwise.
 | `bun run build`     | Production build                                               |
 | `bun run start`     | Start the production build                                     |
 | `bun run typecheck` | `tsc --noEmit`                                                 |
-| `bun test`          | Parser + generator tests (`bun test`)                          |
+| `bun test`          | Bun test suite: music engine, pure seams, API routes           |
+| `bun run lint`      | ESLint 9 with zero warnings                                    |
+| `bun run format`    | Prettier 3 write-once formatting for code and config           |
+| `bun run format:check` | Prettier check (no writes)                                  |
+| `bun run verify`    | Full gate: format, lint, typecheck, test, build, program/docs  |
+| `bun run doctor`    | Read-only env names, Postgres/tables and hooks check           |
+| `bun run hooks:install` | Point git hooks at `.githooks`                             |
 | `bun run db:up`     | Start Postgres via `docker compose` and wait for healthy       |
 | `bun run db:migrate`| Idempotent Better Auth + app schema migration                  |
 | `bun run db:down`   | Stop Postgres                                                  |
@@ -257,6 +263,19 @@ Dockerfile               Bun build → Node runtime image, migrations on start
 docker-compose.prod.yml  app + Postgres stack for Launchpad
 app/api/health/route.ts  Launchpad HTTP health probe (DB-aware)
 ```
+
+## Docs
+
+Start with `AGENTS.md` for operating rules, then:
+
+- `docs/CONTEXT.md` — product, vocabulary, route map and reading order
+- `docs/CONSTRAINTS.md` — hard constraints and limits
+- `docs/security.md` — secrets, auth, validation and incident path
+- `docs/decisions.md` — durable decisions and their reasons
+- `docs/EXEMPLARS.md` — exemplar patterns with file paths
+- `docs/feature-map.md` — flows, files, tests and proof commands
+- `docs/mistakes.md` — lessons turned into gates
+- `docs/specs/README.md` — spec template, program rows and retention policy
 
 ## Known limits
 

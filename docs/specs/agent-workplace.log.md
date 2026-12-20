@@ -15,9 +15,18 @@ Exemplar: wizard UI -> components/create/create-wizard.tsx
 Exemplar: tokens/style -> app/globals.css, STYLE.md
 Exemplar: workplace docs/gates -> none, asked (plan + answers define new files)
 
+## Cost Task 1
+budget: standard
+panel: 0 (worker TrustDocs; orchestrator validation)
+tokens: not measured
+wall: not measured
+
+## Decisions
+Task 1 docs strip -> removed docs/evidence (16 files), done spec/log; wrote AGENTS.md + 9 trust docs; rewrote docs/program.md zero-row; updated README/STYLE | worker TrustDocs report + parent checks: oracle hashes unchanged, program-check exit 0, stale-link rg no matches, 47 tests pass, typecheck exit 0 | yes
+
 ## Resume
 branch: spec/agent-workplace
 baseline commit: cf8564d (main fast-forwarded from spec/playlist-match-redesign)
-last green: provisioned baseline from main before Task 1: `bun run test` -> 47 pass / 0 fail; `bun run typecheck` -> exit 0; earlier same commit `bun run build` -> exit 0 (47-test ACCEPT run)
-next: Task 1 — docs cleanup + trust docs; then Task 2 tooling, Task 3 gates/CI and Task 4 tests in parallel, Task 5 fresh clone/cleanup
+last green: after Task 1: `bun run test` -> 47 pass / 0 fail; `bun run typecheck` -> exit 0; `sh scripts/program-check.sh` -> exit 0; stale-link rg -> no matches; oracle hashes unchanged
+next: Task 2 — ESLint 9/Prettier 3 tooling + format/lint baseline
 open: none
