@@ -20,6 +20,7 @@ export function SignInButton({
         type="button"
         className={className}
         disabled={pending}
+        aria-busy={pending}
         onClick={async () => {
           setPending(true);
           setError(null);
@@ -30,10 +31,14 @@ export function SignInButton({
           }
         }}
       >
-        <LogIn className="size-4" />
+        <LogIn className="size-4" aria-hidden="true" />
         {pending ? "Redirecting…" : label}
       </button>
-      {error ? <p className="text-xs text-danger">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
