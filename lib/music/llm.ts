@@ -58,7 +58,7 @@ function union(first: string[], second: string[]): string[] {
   return merged;
 }
 
-function extractJsonObject(content: string): unknown {
+export function extractJsonObject(content: string): unknown {
   const start = content.indexOf("{");
   const end = content.lastIndexOf("}");
   if (start === -1 || end <= start) throw new Error("LLM response had no JSON object");

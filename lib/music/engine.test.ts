@@ -438,6 +438,150 @@ describe("strict deterministic matching", () => {
   });
 });
 
+describe("smart match related artists", () => {
+  test("queries related artists and ranks their tracks ahead of plain genre results", async () => {
+    const calls: string[] = [];
+    const relatedTrack = makeTrack({
+      id: "rel-1",
+      artistId: "rel-artist",
+      artistName: "Similar One",
+      name: "related one",
+    });
+    const genreTrack = makeTrack({
+      id: "genre-1",
+      artistId: "genre-artist",
+      artistName: "Genre Act",
+      name: "genre one",
+    });
+    const source: TrackSource = {
+      async search(query, limit) {
+        calls.push(query);
+        if (query.includes('artist:"Similar One"')) return [relatedTrack].slice(0, limit);
+        if (query.includes('artist:"Similar Two"')) return [];
+        if (query.includes('genre:"synthwave"')) return [genreTrack].slice(0, limit);
+        return [];
+      },
+    };
+
+    const intent = intentFrom("synthwave");
+    const result = await generateTracks({
+      intent,
+      source,
+      limit: 10,
+      relatedArtists: ["Similar One", "Similar Two"],
+    });
+
+    expect(calls).toContain('artist:"Similar One"');
+    expect(calls).toContain('artist:"Similar Two"');
+    expect(result.tracks[0]?.artists[0]?.name).toBe("Similar One");
+
+    const plans = planQueries(intent, [], 50, ["Similar One", "Similar Two"]);
+    const relatedPlans = plans.filter((plan) => plan.group === "related");
+    expect(relatedPlans.map((plan) => plan.q)).toEqual([
+      'artist:"Similar One"',
+      'artist:"Similar Two"',
+    ]);
+    expect(relatedPlans.every((plan) => plan.weight === 1.2)).toBe(true);
+  });
+
+  test("ranks seed artists above related artists and related above plain genre hits", async () => {
+    const seedAct = makeTrack({
+      id: "seed-act-track",
+      artistId: "seed-act-id",
+      artistName: "Seed Act",
+      name: "seed act song",
+    });
+    const relatedAct = makeTrack({
+      id: "related-act-track",
+      artistId: "related-act-id",
+      artistName: "Similar One",
+      name: "related act song",
+    });
+    const plain = makeTrack({
+      id: "plain-track",
+      artistId: "plain-id",
+      artistName: "Plain Act",
+      name: "plain song",
+    });
+    const source: TrackSource = {
+      async search(query, limit) {
+        if (query.includes('genre:"synthwave"')) {
+          return [plain, relatedAct, seedAct].slice(0, limit);
+        }
+        return [];
+      },
+    };
+
+    const intent = intentFrom("synthwave");
+    const result = await generateTracks({
+      intent,
+      source,
+      seeds: [makeTrack({ id: "seed-song", artistId: "seed-act-id", artistName: "Seed Act" })],
+      includeSeeds: false,
+      limit: 10,
+      relatedArtists: ["Similar One"],
+    });
+
+    expect(result.tracks.map((track) => track.id)).toEqual([
+      "seed-act-track",
+      "related-act-track",
+      "plain-track",
+    ]);
+  });
+
+  test("related queries skip seeds, dedupe case-insensitively and cap at six", () => {
+    const intent = intentFrom("synthwave");
+    const plans = planQueries(
+      intent,
+      ["Seed A"],
+      50,
+      ["seed a", "R1", "r1", "R2", "R3", "R4", "R5", "R6", "R7"],
+    );
+    const related = plans.filter((plan) => plan.group === "related");
+    expect(related.map((plan) => plan.q)).toEqual([
+      'artist:"R1"',
+      'artist:"R2"',
+      'artist:"R3"',
+      'artist:"R4"',
+      'artist:"R5"',
+      'artist:"R6"',
+    ]);
+    expect(related.every((plan) => plan.weight === 1.2)).toBe(true);
+    expect(plans.filter((plan) => plan.group === "seed").map((plan) => plan.q)).toEqual([
+      'artist:"Seed A"',
+    ]);
+    expect(plans.filter((plan) => plan.q === 'artist:"Seed A"')).toHaveLength(1);
+  });
+
+  test("full seed and related budgets still leave room for genre queries", () => {
+    const intent = intentFrom("synthwave jazz");
+    const seeds = ["S1", "S2", "S3", "S4", "S5", "S6"];
+    const related = ["R1", "R2", "R3", "R4", "R5", "R6"];
+    const plans = planQueries(intent, seeds, 50, related);
+    expect(plans.filter((plan) => plan.group === "seed")).toHaveLength(6);
+    expect(plans.filter((plan) => plan.group === "related")).toHaveLength(6);
+    expect(plans.some((plan) => plan.q === 'genre:"synthwave"')).toBe(true);
+    expect(plans.length).toBeLessThanOrEqual(18);
+  });
+
+  test("short-range era filters apply to related artist queries", () => {
+    const intent = intentFrom("synthwave, 80s only");
+    const plans = planQueries(intent, [], 50, ["Slowdive"]);
+    expect(plans.find((plan) => plan.group === "related")?.q).toBe(
+      'artist:"Slowdive" year:1980-1989',
+    );
+
+    const wideIntent = intentFrom("rock, 50s, 2020s");
+    const widePlans = planQueries(wideIntent, [], 50, ["Slowdive"]);
+    expect(widePlans.find((plan) => plan.group === "related")?.q).toBe('artist:"Slowdive"');
+  });
+
+  test("related artists are not queried when none are provided", () => {
+    const plans = planQueries(intentFrom("synthwave"));
+    expect(plans.some((plan) => plan.group === "related")).toBe(false);
+  });
+});
+
 describe("spotify provider", () => {
   test("empty genre search does not trigger a plain-text second search", async () => {
     const calls: { query: string; limit?: number; market?: string }[] = [];

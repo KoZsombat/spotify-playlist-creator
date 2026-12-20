@@ -12,6 +12,7 @@ export type GenerateOptions = {
   intent: Intent;
   source: TrackSource;
   seeds?: readonly SpotifyTrack[];
+  relatedArtists?: readonly string[];
   limit?: number;
   includeSeeds?: boolean;
   concurrency?: number;
@@ -39,6 +40,7 @@ type Scored = { track: SpotifyTrack; score: number; groups: Candidate["groups"] 
 
 const GROUP_ORDER: QueryPlan["group"][] = [
   "seed",
+  "related",
   "genre",
   "keyword",
   "era",
@@ -92,6 +94,7 @@ function isAllowed(track: SpotifyTrack, intent: Intent): boolean {
 
 type ScoreContext = {
   seedArtists: Set<string>;
+  relatedArtists: Set<string>;
   seedAlbums: Set<string>;
   intent: Intent;
 };
@@ -112,6 +115,7 @@ function scoreCandidate(candidate: Candidate, context: ScoreContext): number {
 
   const artistName = normalizeName(primaryArtist(track)?.name ?? "");
   if (context.seedArtists.has(artistName)) score += 0.85;
+  else if (context.relatedArtists.has(artistName)) score += 0.6;
   if (context.seedAlbums.has(normalizeName(track.album.name))) score += 0.3;
 
   if (
@@ -167,6 +171,7 @@ export async function generateTracks({
   intent,
   source,
   seeds = [],
+  relatedArtists = [],
   limit = 50,
   includeSeeds = true,
   concurrency = 4,
@@ -185,8 +190,13 @@ export async function generateTracks({
     seedArtistNames.push(name);
   }
   const seedAlbums = new Set(seeds.map((track) => normalizeName(track.album.name)));
+  const relatedArtistSet = new Set(
+    relatedArtists
+      .map((name) => normalizeName(name))
+      .filter((name) => name.length > 0 && !seedArtists.has(name)),
+  );
 
-  const plans = planQueries(intent, seedArtistNames, limit);
+  const plans = planQueries(intent, seedArtistNames, limit, relatedArtists);
   const responses = await mapLimit(plans, concurrency, async (plan) => {
     try {
       // Era slices only widen the pool; 50 hits each halves the request count.
@@ -229,6 +239,7 @@ export async function generateTracks({
 
   const context: ScoreContext = {
     seedArtists,
+    relatedArtists: relatedArtistSet,
     seedAlbums,
     intent,
   };

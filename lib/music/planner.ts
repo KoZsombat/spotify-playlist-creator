@@ -3,7 +3,7 @@ import { LEXICON } from "./lexicon";
 
 export type QueryPlan = {
   q: string;
-  group: "seed" | "genre" | "keyword" | "era" | "fallback";
+  group: "seed" | "related" | "genre" | "keyword" | "era" | "fallback";
   weight: number;
 };
 
@@ -44,6 +44,7 @@ export function planQueries(
   intent: Intent,
   seedArtists: readonly string[] = [],
   _targetTracks = 50,
+  relatedArtists: readonly string[] = [],
 ): QueryPlan[] {
   const plans: QueryPlan[] = [];
   const seen = new Set<string>();
@@ -64,16 +65,36 @@ export function planQueries(
   };
 
   const seenArtists = new Set<string>();
+  const seedKeys = new Set<string>();
   for (const rawArtist of seedArtists) {
     const artist = rawArtist.trim();
     const key = artist.toLowerCase();
-    if (!artist || seenArtists.has(key) || seenArtists.size >= 6) continue;
+    if (!key) continue;
+    seedKeys.add(key);
+    if (seenArtists.has(key) || seenArtists.size >= 6) continue;
     seenArtists.add(key);
     add(
       yearFilter ? `artist:"${artist}" ${yearFilter}` : `artist:"${artist}"`,
       "seed",
       1.3,
     );
+  }
+
+  let relatedCount = 0;
+  for (const rawArtist of relatedArtists) {
+    const artist = rawArtist.trim();
+    const key = artist.toLowerCase();
+    if (!artist || seedKeys.has(key) || seenArtists.has(key) || relatedCount >= 6) {
+      continue;
+    }
+    const added = add(
+      yearFilter ? `artist:"${artist}" ${yearFilter}` : `artist:"${artist}"`,
+      "related",
+      1.2,
+    );
+    if (!added) continue;
+    seenArtists.add(key);
+    relatedCount++;
   }
 
   if (!intent.yearRange) {
