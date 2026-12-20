@@ -1,12 +1,62 @@
 "use client";
 
-import { Heart, ListMusic, Loader2, Plus, Search, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Heart,
+  ListMusic,
+  Loader2,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PlayTrackButton } from "@/components/track-player";
 import { api } from "@/lib/client-utils";
 import type { PlaylistSummaryDTO, TrackDTO } from "@/lib/types";
 
 const MAX_SEEDS = 8;
+
+type Mode = "search" | "liked" | "playlist";
+
+type PickerError = { message: string; retry: () => void };
+
+const MODES: { mode: Mode; label: string; icon: typeof Search }[] = [
+  { mode: "search", label: "Search", icon: Search },
+  { mode: "liked", label: "Liked songs", icon: Heart },
+  { mode: "playlist", label: "Your playlists", icon: ListMusic },
+];
+
+function LoadingStatus({ label }: { label: string }) {
+  return (
+    <p role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-muted">
+      <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+      {label}
+    </p>
+  );
+}
+
+function EmptyState({
+  message,
+  actionLabel,
+  onAction,
+}: {
+  message: string;
+  actionLabel: string;
+  onAction: () => void;
+}) {
+  return (
+    <div className="rounded-panel bg-surface px-4 py-5 text-center">
+      <p className="text-xs leading-relaxed text-muted">{message}</p>
+      <button
+        type="button"
+        onClick={onAction}
+        className="mt-3 inline-flex min-h-11 items-center rounded-pill bg-surface-2 px-4 text-xs font-medium text-fg transition-colors duration-150 hover:bg-surface-3 motion-reduce:transition-none sm:min-h-9"
+      >
+        {actionLabel}
+      </button>
+    </div>
+  );
+}
 
 export function SeedPicker({
   seeds,
@@ -18,35 +68,43 @@ export function SeedPicker({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TrackDTO[]>([]);
   const [searching, setSearching] = useState(false);
-  const [mode, setMode] = useState<"search" | "liked" | "playlist">("search");
+  const [mode, setMode] = useState<Mode>("search");
   const [sourceTracks, setSourceTracks] = useState<TrackDTO[]>([]);
-  const [libraryPlaylists, setLibraryPlaylists] = useState<PlaylistSummaryDTO[] | null>(
-    null,
-  );
+  const [libraryPlaylists, setLibraryPlaylists] = useState<
+    PlaylistSummaryDTO[] | null
+  >(null);
   const [selectedPlaylist, setSelectedPlaylist] = useState("");
   const [loadingSource, setLoadingSource] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PickerError | null>(null);
+  const [searchNonce, setSearchNonce] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const trimmedQuery = query.trim();
 
   useEffect(() => {
     if (mode !== "search") return;
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
+    if (trimmedQuery.length < 2) {
       setResults([]);
       setSearching(false);
+      setError(null);
       return;
     }
     let cancelled = false;
     setSearching(true);
+    setError(null);
     const handle = setTimeout(async () => {
       try {
         const data = await api<{ tracks: TrackDTO[] }>(
-          `/api/tracks/search?q=${encodeURIComponent(trimmed)}&limit=8`,
+          `/api/tracks/search?q=${encodeURIComponent(trimmedQuery)}&limit=8`,
         );
         if (!cancelled) setResults(data.tracks);
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "Search failed");
+          setResults([]);
+          setError({
+            message: cause instanceof Error ? cause.message : "Search failed",
+            retry: () => setSearchNonce((value) => value + 1),
+          });
         }
       } finally {
         if (!cancelled) setSearching(false);
@@ -57,11 +115,11 @@ export function SeedPicker({
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [query, mode]);
+  }, [trimmedQuery, mode, searchNonce]);
 
   const isSelected = (id: string) => seeds.some((seed) => seed.id === id);
 
-  const add = (track: TrackDTO) => {
+  function add(track: TrackDTO) {
     if (seeds.length >= MAX_SEEDS || isSelected(track.id)) return;
     onChange([...seeds, track]);
     // Clear the query and its dropdown so the next pick starts fresh.
@@ -70,30 +128,37 @@ export function SeedPicker({
     setSearching(false);
     setError(null);
     inputRef.current?.focus();
-  };
+  }
 
-  const remove = (id: string) => {
+  function remove(id: string) {
     onChange(seeds.filter((seed) => seed.id !== id));
-  };
+  }
 
-  const loadLiked = async () => {
+  async function loadLiked() {
     setMode("liked");
+    setSelectedPlaylist("");
     setLoadingSource(true);
     setError(null);
+    setSourceTracks([]);
     try {
       const data = await api<{ tracks: TrackDTO[] }>("/api/library/liked");
       setSourceTracks(data.tracks);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load liked songs");
+      setError({
+        message: cause instanceof Error ? cause.message : "Could not load liked songs",
+        retry: () => {
+          void loadLiked();
+        },
+      });
     } finally {
       setLoadingSource(false);
     }
-  };
+  }
 
-  const loadPlaylists = async () => {
+  async function loadPlaylists(force = false) {
     setMode("playlist");
     setError(null);
-    if (libraryPlaylists) return;
+    if (libraryPlaylists && !force) return;
     setLoadingSource(true);
     try {
       const data = await api<{ playlists: PlaylistSummaryDTO[] }>(
@@ -101,70 +166,110 @@ export function SeedPicker({
       );
       setLibraryPlaylists(data.playlists);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load playlists");
+      setError({
+        message: cause instanceof Error ? cause.message : "Could not load playlists",
+        retry: () => {
+          void loadPlaylists(true);
+        },
+      });
     } finally {
       setLoadingSource(false);
     }
-  };
+  }
 
-  const loadPlaylistTracks = async (playlistId: string) => {
+  async function loadPlaylistTracks(playlistId: string) {
     setSelectedPlaylist(playlistId);
     if (!playlistId) return;
     setLoadingSource(true);
     setError(null);
+    setSourceTracks([]);
     try {
       const data = await api<{ tracks: { track: TrackDTO }[] }>(
         `/api/library/playlists/${playlistId}?limit=100`,
       );
       setSourceTracks(data.tracks.map((item) => item.track));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load that playlist");
+      setError({
+        message: cause instanceof Error ? cause.message : "Could not load that playlist",
+        retry: () => {
+          void loadPlaylistTracks(playlistId);
+        },
+      });
     } finally {
       setLoadingSource(false);
     }
-  };
+  }
 
-  const visibleTracks = mode === "search" ? results : sourceTracks;
+  function selectMode(next: Mode) {
+    if (next === "liked") {
+      void loadLiked();
+      return;
+    }
+    if (next === "playlist") {
+      setSelectedPlaylist("");
+      setError(null);
+      void loadPlaylists();
+      return;
+    }
+    setMode("search");
+    setError(null);
+  }
+
+  function exitPlaylist() {
+    setSelectedPlaylist("");
+    setSourceTracks([]);
+    setError(null);
+  }
+
+  const selectedPlaylistName =
+    libraryPlaylists?.find((playlist) => playlist.id === selectedPlaylist)?.name ??
+    "Selected playlist";
 
   const renderResult = (track: TrackDTO) => (
     <div
       key={track.id}
-      className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-surface-2"
+      className="flex items-center gap-2 rounded-control px-2 py-1.5 transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none sm:gap-3"
     >
-      <div className="size-8 shrink-0 overflow-hidden rounded bg-surface-3">
+      <div className="size-10 shrink-0 overflow-hidden rounded-control bg-surface-3">
         {track.albumImage ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={track.albumImage} alt="" className="size-full object-cover" />
+          <img
+            src={track.albumImage}
+            alt=""
+            width={40}
+            height={40}
+            className="size-full object-cover"
+          />
         ) : null}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium">{track.name}</p>
-        <p className="truncate text-[11px] text-muted">{track.artists}</p>
+        <p className="truncate text-sm font-medium">{track.name}</p>
+        <p className="truncate text-xs text-muted">{track.artists}</p>
       </div>
       <PlayTrackButton track={track} />
       <button
         type="button"
-        className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface-3 hover:text-accent disabled:opacity-30"
         aria-label={`Add ${track.name}`}
         disabled={isSelected(track.id) || seeds.length >= MAX_SEEDS}
         onClick={() => add(track)}
+        className="grid size-11 shrink-0 place-items-center rounded-pill text-muted transition-colors duration-150 hover:bg-surface-3 hover:text-main disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none sm:size-8"
       >
-        <Plus className="size-4" />
+        <Plus className="size-4" aria-hidden="true" />
       </button>
     </div>
   );
 
   return (
     <div className="space-y-4">
-      <div>
-        <div className="flex items-center justify-between">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium">
             Your picks ({seeds.length}/{MAX_SEEDS})
           </p>
           {seeds.length > 0 ? (
             <button
               type="button"
-              className="text-[11px] text-muted underline-offset-2 hover:text-fg hover:underline"
+              className="inline-flex min-h-11 items-center rounded-pill px-3 text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg motion-reduce:transition-none sm:min-h-8 sm:px-2"
               onClick={() => onChange([])}
             >
               Clear
@@ -172,34 +277,41 @@ export function SeedPicker({
           ) : null}
         </div>
         {seeds.length === 0 ? (
-          <p className="mt-2 rounded-xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted">
-            Optional. Add a few tracks you already want — the engine builds around them.
+          <p className="rounded-panel bg-surface px-4 py-3 text-xs leading-relaxed text-muted">
+            Optional. Add tracks you already want in the mix and the engine builds
+            around them.
           </p>
         ) : (
-          <ul className="mt-2 space-y-1">
+          <ul className="space-y-1">
             {seeds.map((track) => (
               <li
                 key={track.id}
-                className="flex items-center gap-2 rounded-lg bg-surface-2 px-2 py-1.5"
+                className="flex items-center gap-2 rounded-control bg-surface px-2 py-1.5 sm:gap-3"
               >
-                <div className="size-7 shrink-0 overflow-hidden rounded bg-surface-3">
+                <div className="size-10 shrink-0 overflow-hidden rounded-control bg-surface-3">
                   {track.albumImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={track.albumImage} alt="" className="size-full object-cover" />
+                    <img
+                      src={track.albumImage}
+                      alt=""
+                      width={40}
+                      height={40}
+                      className="size-full object-cover"
+                    />
                   ) : null}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium">{track.name}</p>
-                  <p className="truncate text-[11px] text-muted">{track.artists}</p>
+                  <p className="truncate text-sm font-medium">{track.name}</p>
+                  <p className="truncate text-xs text-muted">{track.artists}</p>
                 </div>
                 <PlayTrackButton track={track} />
                 <button
                   type="button"
                   aria-label={`Remove ${track.name}`}
-                  className="grid size-7 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-danger"
+                  className="grid size-11 shrink-0 place-items-center rounded-pill text-muted transition-colors duration-150 hover:bg-surface-3 hover:text-danger motion-reduce:transition-none sm:size-8"
                   onClick={() => remove(track.id)}
                 >
-                  <X className="size-3.5" />
+                  <X className="size-4" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -207,99 +319,171 @@ export function SeedPicker({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={`btn btn-sm ${mode === "search" ? "bg-surface-3" : "border border-border"}`}
-          onClick={() => setMode("search")}
-        >
-          <Search className="size-3.5" />
-          Search
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${mode === "liked" ? "bg-surface-3" : "border border-border"}`}
-          onClick={loadLiked}
-        >
-          <Heart className="size-3.5" />
-          Liked songs
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${mode === "playlist" ? "bg-surface-3" : "border border-border"}`}
-          onClick={loadPlaylists}
-        >
-          <ListMusic className="size-3.5" />
-          Your playlists
-        </button>
+      <div
+        role="group"
+        aria-label="Pick source"
+        className="grid grid-cols-3 gap-1 rounded-panel bg-surface p-1"
+      >
+        {MODES.map(({ mode: option, label, icon: Icon }) => {
+          const active = mode === option;
+          return (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={active}
+              onClick={() => selectMode(option)}
+              className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none sm:flex-row sm:gap-1.5 sm:px-2 ${
+                active
+                  ? "bg-surface-3 text-fg"
+                  : "text-muted hover:bg-surface-2 hover:text-fg"
+              }`}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span className="max-w-full truncate">{label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {error ? (
-        <p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[11px] text-danger">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-danger/10 px-3 py-2 text-xs text-danger"
+        >
+          <p className="min-w-0 flex-1 leading-relaxed">{error.message}</p>
+          <button
+            type="button"
+            onClick={error.retry}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-pill px-3 text-xs font-medium transition-colors duration-150 hover:bg-danger/15 motion-reduce:transition-none sm:min-h-8"
+          >
+            Retry
+          </button>
+        </div>
       ) : null}
 
       {mode === "search" ? (
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <input
-            ref={inputRef}
-            className="input pl-9"
-            placeholder="Search Spotify tracks…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+        <div className="space-y-3">
+          <label className="block" htmlFor="seed-search">
+            <span className="label">Search Spotify tracks</span>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                aria-hidden="true"
+              />
+              <input
+                ref={inputRef}
+                id="seed-search"
+                type="search"
+                className="input pl-9 text-base sm:text-sm"
+                placeholder="Track, artist or album"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+          </label>
           {searching ? (
-            <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted" />
-          ) : null}
+            <LoadingStatus label="Searching Spotify…" />
+          ) : trimmedQuery.length < 2 ? (
+            <p className="py-4 text-center text-xs text-muted">
+              Type at least two characters to search.
+            </p>
+          ) : !error && results.length === 0 ? (
+            <EmptyState
+              message={`No tracks match “${trimmedQuery}”.`}
+              actionLabel="Clear search"
+              onAction={() => {
+                setQuery("");
+                setResults([]);
+                setError(null);
+                inputRef.current?.focus();
+              }}
+            />
+          ) : (
+            <div className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
+              {results.map(renderResult)}
+            </div>
+          )}
         </div>
       ) : null}
 
-      {mode === "playlist" && !selectedPlaylist && libraryPlaylists ? (
-        <div className="space-y-1">
-          {libraryPlaylists.length === 0 ? (
-            <p className="text-xs text-muted">
-              No playlists you own yet. Spotify only exposes tracks of playlists you
-              own or collaborate on.
+      {mode === "liked" ? (
+        loadingSource ? (
+          <LoadingStatus label="Loading liked songs…" />
+        ) : !error && sourceTracks.length === 0 ? (
+          <EmptyState
+            message="No liked songs in your Spotify library yet."
+            actionLabel="Search tracks"
+            onAction={() => selectMode("search")}
+          />
+        ) : (
+          <div className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
+            {sourceTracks.map(renderResult)}
+          </div>
+        )
+      ) : null}
+
+      {mode === "playlist" && selectedPlaylist ? (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exitPlaylist}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pill px-3 text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg motion-reduce:transition-none sm:min-h-8"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              All playlists
+            </button>
+            <p className="min-w-0 flex-1 truncate text-right text-xs font-medium">
+              {selectedPlaylistName}
             </p>
+          </div>
+          {loadingSource ? (
+            <LoadingStatus label="Loading playlist tracks…" />
+          ) : !error && sourceTracks.length === 0 ? (
+            <EmptyState
+              message="This playlist has no tracks."
+              actionLabel="Back to playlists"
+              onAction={exitPlaylist}
+            />
           ) : (
-            libraryPlaylists.map((playlist) => (
+            <div className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
+              {sourceTracks.map(renderResult)}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {mode === "playlist" && !selectedPlaylist ? (
+        loadingSource ? (
+          <LoadingStatus label="Loading your playlists…" />
+        ) : libraryPlaylists && libraryPlaylists.length === 0 ? (
+          <EmptyState
+            message="No playlists you own yet. Spotify only exposes tracks of playlists you own or collaborate on."
+            actionLabel="Search tracks"
+            onAction={() => selectMode("search")}
+          />
+        ) : libraryPlaylists ? (
+          <div className="space-y-1">
+            {libraryPlaylists.map((playlist) => (
               <button
                 key={playlist.id}
                 type="button"
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-surface-2"
-                onClick={() => loadPlaylistTracks(playlist.id)}
+                onClick={() => {
+                  void loadPlaylistTracks(playlist.id);
+                }}
+                className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none"
               >
-                <span className="min-w-0 flex-1 truncate">{playlist.name}</span>
-                <span className="shrink-0 text-[11px] text-muted">
-                  {playlist.trackCount}
+                <span className="min-w-0 flex-1 truncate font-medium">
+                  {playlist.name}
+                </span>
+                <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
+                  {playlist.trackCount}{" "}
+                  {playlist.trackCount === 1 ? "track" : "tracks"}
                 </span>
               </button>
-            ))
-          )}
-        </div>
-      ) : null}
-
-      {loadingSource ? (
-        <div className="flex items-center gap-2 text-xs text-muted">
-          <Loader2 className="size-4 animate-spin" />
-          Loading…
-        </div>
-      ) : null}
-
-      {mode !== "playlist" || selectedPlaylist ? (
-        <div className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
-          {visibleTracks.length === 0 && !loadingSource ? (
-            <p className="py-4 text-center text-xs text-muted">
-              {mode === "search"
-                ? "Type at least two characters to search."
-                : "Nothing to show here."}
-            </p>
-          ) : (
-            visibleTracks.map(renderResult)
-          )}
-        </div>
+            ))}
+          </div>
+        ) : null
       ) : null}
     </div>
   );

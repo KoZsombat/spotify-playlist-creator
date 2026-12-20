@@ -19,29 +19,36 @@ export function PlaylistCard({
   return (
     <Link
       href={href}
-      className="group card flex gap-3 p-3 transition hover:border-accent/40 hover:bg-surface-2"
+      className="group flex items-center gap-3 rounded-control bg-surface p-3 transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none"
     >
-      <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-surface-3">
+      <div className="size-12 shrink-0 overflow-hidden rounded-control bg-surface-3">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="" className="size-full object-cover" />
+          <img
+            src={image}
+            alt=""
+            width={48}
+            height={48}
+            loading="lazy"
+            className="size-full object-cover"
+          />
         ) : (
-          <span className="grid size-full place-items-center text-muted">
+          <span className="grid size-full place-items-center text-muted" aria-hidden="true">
             <Music4 className="size-5" />
           </span>
         )}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <p className="truncate text-sm font-semibold group-hover:text-accent-soft">
+          <p className="min-w-0 line-clamp-2 break-words text-sm font-medium leading-snug group-hover:text-accent-soft">
             {title}
           </p>
           {badge ? <span className="chip shrink-0">{badge}</span> : null}
         </div>
         {description ? (
-          <p className="mt-0.5 line-clamp-1 text-xs text-muted">{description}</p>
+          <p className="mt-0.5 line-clamp-1 break-words text-xs text-muted">{description}</p>
         ) : null}
-        <p className="mt-1 text-[11px] uppercase tracking-wide text-muted/80">{meta}</p>
+        <p className="mt-1 text-xs text-muted">{meta}</p>
       </div>
     </Link>
   );

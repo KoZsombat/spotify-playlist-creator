@@ -42,8 +42,20 @@ Related artists -> separate query group after seed (cap 6, weight 1.2), +0.6 sco
 Design direction -> wholesale rebuild-from-facts, dark-only comfortable, #1ED760 main, tonal colour mode (no golden-angle red), live parser ledger on landing, borderless surfaces/spacing | STYLE.md; plan_check OK; design_lint 8 files 0 failures/0 warnings | yes
 Border removal -> replaced landing divide-y/border-t with spacing and per-row surface tokens after Task 3 worker left 4 divider usages | app/page.tsx grep + design_lint | yes
 
+## Cost Task 4
+budget: standard
+panel: 0 (two parallel UI workers + orchestrator integration; split-build not run — one model family)
+tokens: not measured
+wall: not measured
+
+## Decisions
+Task 4 split -> two parallel workers with disjoint files (CreateFlowUI: create wizard/seed picker/chips/track row/player/create page; LibraryUI: playlist card/editor/dashboard/playlists/detail/layout/loading) | git commits + typecheck 0; design_lint 13 files 0 failures; Playwright run | yes
+Smart match UI -> checkbox default on sent as smart; honest match source line (local / language model / related-artist lookup / none), stats warnings with recovery guidance, 6-row generating skeleton, named status, retry preserving inputs | create-wizard.tsx + Playwright payload capture smart true then false | yes
+Mobile pass -> step changes scroll wizard into view (scroll-mt-24), track rows hide duration below sm and give 44px title links, dashboard section links 44px on mobile, library load failure cached with honest helper | Playwright 390px report2: overflow 0, unnamed 0, only wrapped 16px checkbox inputs flagged; screenshots viewed | yes
+Duplication/copy fixes -> removed duplicate IntentChips from wizard aside; removed unsourced "takes about a minute" dashboard claim; removed LLM_API_KEY from user copy; step copy matches field-filter planner | grep + screenshots | yes
+
 ## Resume
 branch: spec/playlist-match-redesign
-last green: `bun test lib/music && bun run typecheck` -> 38 pass / 0 fail, tsc exit 0 (Tasks 1-2); `plan_check.py STYLE.md --new` OK; design_lint 0 failures (Task 3)
-next: browser-verify landing at 1440/390, then Task 4 — create flow with Smart match + remaining screens
-open: none
+last green: `bun run typecheck && bun test` -> tsc exit 0, 38 pass / 0 fail; `design_lint.py` 13 files 0 failures 0 warnings; Playwright 1440/390: landing/dashboard/playlists/detail-error/create steps/result mocks overflow 0, unnamed 0 (Task 4)
+next: Task 5 — production build + final ACCEPT, prod screenshots/evidence, code-review panel, PR
+open: none; live Spotify library/editor populated state and real LLM/Deezer calls unverified without user credentials (documented limitation)

@@ -4,15 +4,15 @@ export const metadata = { title: "Create a playlist — Crate" };
 
 export default function CreatePage() {
   return (
-    <div className="space-y-6">
-      <header>
+    <div className="space-y-6 sm:space-y-8">
+      <header className="max-w-2xl">
         <p className="eyebrow">Creator</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+        <h1 className="mt-3 text-display-sm font-semibold tracking-[-0.01em] text-balance sm:text-display">
           Build a playlist from a sentence
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          Four steps: the basics, a description in your own words, optional anchors,
-          then review. Nothing is written to Spotify until you press publish.
+        <p className="mt-3 text-base leading-relaxed text-muted">
+          Four steps: name the playlist, describe the music, add optional picks, then
+          review the generated tracks. Nothing is written to Spotify until you publish.
         </p>
       </header>
       <CreateWizard />

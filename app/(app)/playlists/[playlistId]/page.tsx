@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PlaylistEditor } from "@/components/playlist-editor";
+import { SignInButton } from "@/components/sign-in-button";
 import { getSession, getSpotifyAccessToken } from "@/lib/session";
 import { getPlaylist, getPlaylistTracks, SpotifyError } from "@/lib/spotify/client";
 import { toPlaylistSummary, toTrackDTO } from "@/lib/spotify/dto";
@@ -37,14 +39,32 @@ export default async function PlaylistDetailPage({
 
     return <PlaylistEditor playlist={detail} />;
   } catch (error) {
+    const cause =
+      error instanceof SpotifyError
+        ? error.message
+        : "Spotify did not return this playlist. It may have been deleted or belongs to another account.";
+
     return (
-      <div className="card border-warn/30 bg-warn/[0.04] p-6">
-        <h1 className="text-lg font-semibold text-warn">Playlist unavailable</h1>
-        <p className="mt-2 max-w-xl text-sm text-muted">
-          {error instanceof SpotifyError
-            ? error.message
-            : "Spotify did not return this playlist. It may have been deleted or belongs to another account."}
-        </p>
+      <div className="max-w-2xl">
+        <div className="rounded-panel bg-surface p-6">
+          <p className="eyebrow">Playlist</p>
+          <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-display-sm">
+            Playlist unavailable
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted">{cause}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Link
+              href={`/playlists/${playlistId}`}
+              className="btn-primary btn-sm h-11 sm:h-9"
+            >
+              Try again
+            </Link>
+            <SignInButton label="Sign in again" className="btn-ghost btn-sm h-11 sm:h-9" />
+            <Link href="/playlists" className="btn-ghost btn-sm h-11 sm:h-9">
+              Back to playlists
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
