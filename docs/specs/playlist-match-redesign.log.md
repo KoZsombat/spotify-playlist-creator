@@ -85,5 +85,5 @@ Evidence -> production build screenshots at 1440x900 and 390x844 (landing, dashb
 ## Resume
 branch: spec/playlist-match-redesign
 last green: `bun test && bun run typecheck && bun run build` -> exit 0 (45 tests, 3 files; prod build OK); plan_check OK; design_lint 20 files 0/0; check.mjs 1440/390 ok; Playwright 20 states 0 overflow/unnamed/errors
-next: push branch and open PR (user confirmation pending for normal-profile push/PR); human review of Spotify auth/scopes + live LLM/Deezer/Spotify paths before merge
+next: user chose to keep everything local — branch spec/playlist-match-redesign is committed and clean, not pushed and no PR opened; when asked to ship, push branch and open PR with docs/evidence table; human review of Spotify auth/scopes + live LLM/Deezer/Spotify paths before merge
 open: none
