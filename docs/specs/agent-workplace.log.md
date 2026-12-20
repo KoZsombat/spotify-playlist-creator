@@ -80,11 +80,13 @@ Workplace plan removed -> `git rm docs/workplace-plan.md`; docs now trust-doc se
 - Merge: origin/main merged at commit 67b6dfb; 12 conflict files resolved by two workers preserving remote features (200 picks, localStorage draft, server sign-in, OAuth status/debug, client caching) + strict engine/borderless redesign; trust docs synced; 145 tests pass.
 - Fresh clone `/tmp/crate-fresh-merged` at 67b6dfb: install --frozen-lockfile, db:migrate, hooks:install, doctor, verify.sh all exit 0; 145 pass / 0 fail / 12 files; clone status clean; docs = trust-doc set + specs README + active spec/log.
 - Evidence for PR: docs/evidence/agent-workplace/accept.txt and fresh-clone.txt.
-- CI workflow still not run on GitHub until push; PR base main now diverged from original base and merge commit includes origin/main.
+- PR opened: https://github.com/KoZsombat/spotify-playlist-creator/pull/1 (base main, head spec/agent-workplace); branch pushed to origin; CI runs on GitHub for the first time on this push.
+- Evidence saved under `docs/evidence/agent-workplace/` (text artifacts only, no secrets/screenshots); stripped on merge cleanup with the active spec/log.
 
 ## Resume
-branch: spec/agent-workplace
-baseline/merge commits: cf8564d (main fast-forwarded) + 67b6dfb (Merge origin/main into spec/agent-workplace)
+branch: spec/agent-workplace (pushed to origin)
+baseline/merge commits: cf8564d (main fast-forwarded) + 67b6dfb (Merge origin/main into spec/agent-workplace); PR head commit includes docs(pr) evidence commit
 last green: `bun run doctor && bash verify.sh` -> exit 0 (145 pass / 0 fail, 12 files, build OK, doctor PASS, doc/program checks OK); fresh clone verify exit 0
-next: push spec/agent-workplace and open PR (user approved); update log with PR link after creation; strip active spec/log + transient PR evidence on merge cleanup
-open: none; CI workflow has not run on GitHub yet
+pr: https://github.com/KoZsombat/spotify-playlist-creator/pull/1
+next: stop at open PR; human reviews (auth/Spotify scopes + live LLM/Deezer/Spotify paths) and merges; CI result is on GitHub checks; on merge, ask cleanup before deleting branch/spec/log/evidence
+open: none
