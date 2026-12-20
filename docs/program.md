@@ -2,4 +2,4 @@
 
 | feature | spec | wave | owned paths | status |
 | --- | --- | --- | --- | --- |
-| playlist-match-redesign | docs/specs/playlist-match-redesign.md | 1 | lib/music/, lib/spotify/provider.ts, lib/types.ts, app/api/generate/route.ts, app/globals.css, app/layout.tsx, app/page.tsx, app/(app)/, components/, STYLE.md, docs/specs/playlist-match-redesign* | done |
+| agent-workplace | docs/specs/agent-workplace.md | 1 | AGENTS.md, docs/, STYLE.md, README.md, package.json, bun.lock, eslint.config.mjs, .prettierrc.json, .prettierignore, verify.sh, scripts/doctor.ts, .githooks/, .github/workflows/ci.yml, lib/, app/api/**, components/**, scripts/** | running |
