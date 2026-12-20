@@ -3,6 +3,7 @@ import { mapLimit } from "../async";
 import type { SpotifyTrack } from "../spotify/types";
 import type { Intent, MatchSource } from "../types";
 import { extractJsonObject } from "./llm";
+import { normalizeName, uniquePrimaryArtistNames } from "./text";
 
 export type SimilarInput = {
   description: string;
@@ -19,7 +20,9 @@ export type SimilarDeps = {
 
 const DEEZER_BASE = "https://api.deezer.com";
 const MAX_RELATED = 10;
-const MAX_SEED_ARTISTS = 6;
+const MAX_SEED_ARTISTS = 8;
+const LLM_TIMEOUT_MS = 4000;
+const DEEZER_TIMEOUT_MS = 4000;
 
 const similarArtistsSchema = z.object({
   artists: z.array(z.string().max(60)).max(12),
@@ -32,26 +35,6 @@ Reply with a single JSON object, no markdown, no commentary. Shape:
 }
 Rules: return real, well-known recording artists (never invented names). Never invent track titles. Never include the seed artists themselves or any artist the listener excluded. Keep names plain (no songs or albums in the strings).`;
 
-const normalizeName = (value: string) =>
-  value.normalize("NFKD").toLowerCase().replace(/\s+/g, " ").trim();
-
-function primaryArtistName(track: SpotifyTrack): string {
-  return track.artists[0]?.name?.trim() ?? "";
-}
-
-function uniqueSeedArtists(seeds: readonly SpotifyTrack[], limit = Number.POSITIVE_INFINITY): string[] {
-  const seen = new Set<string>();
-  const names: string[] = [];
-  for (const seed of seeds) {
-    const name = primaryArtistName(seed);
-    const key = normalizeName(name);
-    if (!key || seen.has(key) || names.length >= limit) continue;
-    seen.add(key);
-    names.push(name);
-  }
-  return names;
-}
-
 function resolveLlmKey(deps: SimilarDeps): string | null {
   const raw = deps.llmKey !== undefined ? deps.llmKey : process.env.LLM_API_KEY;
   const key = raw?.trim();
@@ -63,10 +46,12 @@ function resolveLlmKey(deps: SimilarDeps): string | null {
  * case-insensitively and cap the list.
  */
 function cleanArtists(raw: readonly string[], input: SimilarInput): string[] {
-  const excluded = input.intent.excludeArtists
-    .map((name) => normalizeName(name))
-    .filter(Boolean);
-  const seedKeys = new Set(uniqueSeedArtists(input.seeds).map((name) => normalizeName(name)));
+  const excluded = new Set(
+    input.intent.excludeArtists.map((name) => normalizeName(name)).filter(Boolean),
+  );
+  const seedKeys = new Set(
+    uniquePrimaryArtistNames(input.seeds).map((name) => normalizeName(name)),
+  );
   const seen = new Set<string>();
   const artists: string[] = [];
 
@@ -75,7 +60,7 @@ function cleanArtists(raw: readonly string[], input: SimilarInput): string[] {
     if (name.length < 2 || name.length > 60) continue;
     const key = normalizeName(name);
     if (!key || seen.has(key) || seedKeys.has(key)) continue;
-    if (excluded.some((artist) => key === artist || key.includes(artist))) continue;
+    if (excluded.has(key)) continue;
     seen.add(key);
     artists.push(name);
     if (artists.length >= MAX_RELATED) break;
@@ -90,7 +75,7 @@ function requestUserContent(input: SimilarInput): string {
     seeds.length > 0
       ? seeds
           .map((track) => {
-            const artist = primaryArtistName(track) || "unknown artist";
+            const artist = track.artists[0]?.name?.trim() || "unknown artist";
             return `- "${track.name}" by ${artist}`;
           })
           .join("\n")
@@ -119,6 +104,7 @@ async function requestLlmArtists(
   key: string,
   deps: SimilarDeps,
   fetchImpl: typeof fetch,
+  signal: AbortSignal,
 ): Promise<string[]> {
   try {
     const baseUrl = (
@@ -142,7 +128,7 @@ async function requestLlmArtists(
           { role: "user", content: requestUserContent(input) },
         ],
       }),
-      signal: AbortSignal.timeout(6000),
+      signal,
     });
 
     if (!response.ok) return [];
@@ -165,11 +151,12 @@ async function requestLlmArtists(
 async function fetchDeezerRelatedForArtist(
   artist: string,
   fetchImpl: typeof fetch,
+  signal: AbortSignal,
 ): Promise<string[]> {
   try {
     const searchResponse = await fetchImpl(
       `${DEEZER_BASE}/search/artist?q=${encodeURIComponent(artist)}&limit=1`,
-      { signal: AbortSignal.timeout(6000) },
+      { signal },
     );
     if (!searchResponse.ok) return [];
     const searchPayload = (await searchResponse.json()) as {
@@ -180,7 +167,7 @@ async function fetchDeezerRelatedForArtist(
 
     const relatedResponse = await fetchImpl(
       `${DEEZER_BASE}/artist/${encodeURIComponent(String(id))}/related?limit=5`,
-      { signal: AbortSignal.timeout(6000) },
+      { signal },
     );
     if (!relatedResponse.ok) return [];
     const relatedPayload = (await relatedResponse.json()) as {
@@ -195,12 +182,16 @@ async function fetchDeezerRelatedForArtist(
   }
 }
 
-async function requestDeezerArtists(input: SimilarInput, fetchImpl: typeof fetch): Promise<string[]> {
-  const seedArtists = uniqueSeedArtists(input.seeds, MAX_SEED_ARTISTS);
+async function requestDeezerArtists(
+  input: SimilarInput,
+  fetchImpl: typeof fetch,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const seedArtists = uniquePrimaryArtistNames(input.seeds, MAX_SEED_ARTISTS);
   if (seedArtists.length === 0) return [];
 
   const batches = await mapLimit(seedArtists, 3, (artist) =>
-    fetchDeezerRelatedForArtist(artist, fetchImpl),
+    fetchDeezerRelatedForArtist(artist, fetchImpl, signal),
   );
   return cleanArtists(batches.flat(), input);
 }
@@ -208,7 +199,9 @@ async function requestDeezerArtists(input: SimilarInput, fetchImpl: typeof fetch
 /**
  * Expand the brief and seed artists into similar artists: LLM first when a key
  * is configured, keyless Deezer related-artists fallback otherwise (or when the
- * LLM path fails). Never throws; any failure degrades to `source: "none"`.
+ * LLM path fails). Each phase has its own 4s timeout so an LLM timeout still
+ * leaves the Deezer fallback usable. Never throws; any failure degrades to
+ * `source: "none"`.
  */
 export async function expandSimilarArtists(
   input: SimilarInput,
@@ -219,11 +212,21 @@ export async function expandSimilarArtists(
     const key = resolveLlmKey(deps);
 
     if (key) {
-      const artists = await requestLlmArtists(input, key, deps, fetchImpl);
+      const artists = await requestLlmArtists(
+        input,
+        key,
+        deps,
+        fetchImpl,
+        AbortSignal.timeout(LLM_TIMEOUT_MS),
+      );
       if (artists.length > 0) return { artists, source: "llm" };
     }
 
-    const artists = await requestDeezerArtists(input, fetchImpl);
+    const artists = await requestDeezerArtists(
+      input,
+      fetchImpl,
+      AbortSignal.timeout(DEEZER_TIMEOUT_MS),
+    );
     return artists.length > 0
       ? { artists, source: "deezer" }
       : { artists: [], source: "none" };

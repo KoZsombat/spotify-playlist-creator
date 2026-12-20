@@ -21,6 +21,7 @@
 | 2 tracks per artist by default, relaxed only when the pool is thin | README.md, lib/music/planner.ts | review step, limits ledger |
 | Search-driven: Spotify retired recommendations, related artists and audio features | README.md | hero artifact, limits ledger |
 | Optional LLM refinement with `LLM_API_KEY`; silent fallback to deterministic parser | README.md, lib/music/interpret.ts | limits ledger, describe step |
+| Smart match (on by default): expands brief + seed artists into related artists via the optional LLM or a keyless related-artist lookup, 4s per phase, never throws | README.md, lib/music/similar.ts, components/create/create-wizard.tsx | create review step, limits ledger |
 | Clean/explicit and veto filters; moods and occasions never sent to search | README.md, docs/specs/playlist-match-redesign.md | hero artifact, limits ledger |
 | Spotify 30-second preview player via embed | components/track-player.tsx | limits ledger (Task 4 surfaces) |
 | Crate is not affiliated with Spotify | app/page.tsx footer | footer |

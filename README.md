@@ -1,7 +1,8 @@
 # Crate — Spotify playlist creator
 
 Sign in with Spotify, set the playlist basics, describe the music in your own words, optionally
-add a few tracks you already chose, review the generated tracklist, and publish it to your account.
+add a few tracks you already chose, let Smart match expand the brief and picks into similar
+artists, review the generated tracklist, and publish it to your account.
 
 Built with Next.js 15 (App Router), Better Auth, Postgres, Tailwind v4 and Bun.
 
@@ -16,22 +17,31 @@ calls endpoints that are still available. Generation is search-driven:
    languages, decades, energy, popularity target, instrumental/clean filters, named artists and
    vetoes (`no rock`, `nothing too upbeat`). An optional LLM pass refines the result when
    `LLM_API_KEY` is set; any failure silently falls back to the local parser.
-2. **Plan** — intent becomes up to 18 weighted Spotify queries. Genres use the `genre:` field
-   filter, so a tag never turns into tracks that merely spell the word in their title or artist
-   name; era filters, seed-artist queries and a deep-cut `tag:hipster` pass widen the pool. Mood
-   and occasion words are **not** sent to search — Spotify has no mood metadata left, so they
-   would only match song titles. Search runs on a client-credentials token with an explicit
-   market (the requested language's home market, else `SPOTIFY_MARKET`, default `US`), because a
-   user token ignores `market` and ranks by the listener's country.
-3. **Collect & score** — up to 100 catalog hits per query (Spotify caps a search at 10 results
+2. **Smart match** — on by default (toggle it off for local matching only), it expands the brief
+   plus seed-track artists into similar artists. When `LLM_API_KEY` is configured it asks the
+   OpenAI-compatible model for real artist names; otherwise (or on any LLM failure) it uses
+   Deezer's public related-artists lookup for up to 8 seed artists. Each phase has its own 4s
+   timeout (at most 8s total), never throws, and degrades to no related artists.
+3. **Plan** — intent becomes up to 18 weighted Spotify queries. Prompt keywords are never sent as
+   unquoted search text: genres and eras use `genre:`/`year:` field filters, seed and related
+   artists use `artist:`, and the only free text is a phrase the user explicitly quoted. A
+   generic catalog fallback runs only when the brief has no structured intent at all. Moods,
+   occasions, languages and instrumental are **not** sent to search — Spotify has no metadata for
+   them, so they shape the brief and Smart match instead. Search runs on a client-credentials
+   token with an explicit market (the requested language's home market, else `SPOTIFY_MARKET`,
+   default `US`), because a user token ignores `market` and ranks by the listener's country.
+4. **Collect & score** — up to 100 catalog hits per query (Spotify caps a search at 10 results
    per page and 100 per query, so the client paginates with `offset`), scored on query-group
-   agreement, era fit, seed-artist affinity and search rank. Track titles and artist names are
-   never scored against the brief's words.
-4. **Select** — duplicates, local files, explicit tracks (when clean was requested) and vetoed
-   genres are filtered from titles, albums and artist names. Two tracks per artist by default,
-   relaxed only when the pool is thin. The final list is interleaved across query groups so
-   vibes do not clump.
-5. **Review & publish** — playlist size is configurable from 10 to 200 tracks; nothing is written
+   agreement, seed/related-artist affinity and search rank. Track titles and artist names are
+   never scored against the brief's words, and an empty `genre:` search is not retried as plain
+   text.
+5. **Select** — duplicates, local files, out-of-era tracks (release year is strictly filtered when
+   the brief names a decade or range), explicit tracks (when clean was requested) and vetoed
+   words are filtered from titles, albums and artist names. Two tracks per artist by default,
+   relaxed only when the pool is thin. When the matching pool cannot fill the requested size,
+   the playlist is returned shorter with a visible warning; off-brief filler is never added.
+   The final list is interleaved across query groups so vibes do not clump.
+6. **Review & publish** — playlist size is configurable from 10 to 200 tracks; nothing is written
    to Spotify until the user presses create. Then the app creates the playlist, adds at most 100
    tracks per request, and stores a local record.
 
@@ -72,7 +82,7 @@ Optional market override for search (used when the brief names no language):
 SPOTIFY_MARKET=US
 ```
 
-Optional, for better interpretation of unusual descriptions:
+Optional, for better interpretation of unusual descriptions and Smart match artist expansion:
 
 ```dotenv
 LLM_BASE_URL=https://api.openai.com/v1
@@ -81,7 +91,8 @@ LLM_MODEL=gpt-4o-mini
 ```
 
 The endpoint must be OpenAI-compatible (`POST {base}/chat/completions`). Without it, the
-deterministic parser is used and the UI says so.
+deterministic parser is used, Smart match falls back to Deezer's public related-artists lookup
+for seed artists (or stays local when there are no seeds), and the UI says which source ran.
 
 ## 3. Run
 
@@ -214,7 +225,7 @@ All routes require a Spotify session except `/api/auth/*`.
 | Route                               | Method      | Purpose                                    |
 | ----------------------------------- | ----------- | ------------------------------------------ |
 | `/api/health`                        | GET         | DB-aware health probe for Launchpad                       |
-| `/api/generate`                     | POST        | `{description, seedIds, includeSeeds, limit}` → tracks + intent + stats |
+| `/api/generate`                     | POST        | `{description, seedIds, includeSeeds, smart, limit}` → tracks + intent + engine + stats (incl. warnings) + match source |
 | `/api/interpret`                    | POST        | `{description}` → parsed intent only       |
 | `/api/tracks/search`                | GET         | `?q=` seed search                          |
 | `/api/library/playlists`            | GET         | Your Spotify playlists                     |
@@ -232,9 +243,11 @@ app/api/                 auth + generation + playlist endpoints
 components/              UI (wizard, seed picker, track rows, editor)
 lib/music/lexicon.ts     genre/mood/occasion vocabulary and search phrases
 lib/music/intent.ts      deterministic parser (pure, also runs in the browser for live chips)
-lib/music/llm.ts         optional OpenAI-compatible refinement
-lib/music/planner.ts     intent → weighted search queries
-lib/music/generate.ts    scoring, filtering, artist caps, interleaving
+lib/music/llm.ts         optional OpenAI-compatible refinement + Smart match artist list
+lib/music/similar.ts     Smart match expansion (LLM → Deezer related-artist fallback, 4s per phase)
+lib/music/planner.ts     intent → weighted field-filtered search queries
+lib/music/generate.ts    scoring, filtering, era enforcement, artist caps, interleaving
+lib/music/generate-service.ts  request schema + orchestration behind /api/generate
 lib/spotify/             Web API client, DTOs, provider adapter
 lib/auth.ts              Better Auth + Spotify provider
 lib/db.ts                pg pool + app schema

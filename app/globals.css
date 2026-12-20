@@ -9,14 +9,10 @@
   --surface: #171918;
   --surface-2: #1e211f;
   --surface-3: #262a27;
-  --border-subtle: #1d201e;
-  --border: #282c29;
-  --border-strong: #393f3b;
 
   /* Ink */
   --fg: #eff0ef;
   --muted: #a4ada7;
-  --faint: #6f7b74;
 
   /* Main: Spotify green #1ED760; supporting tones derived with
      palette.py --main "#1ED760" --tonal (dark) */
@@ -57,13 +53,9 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
-  --color-border-subtle: var(--border-subtle);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
 
   --color-fg: var(--fg);
   --color-muted: var(--muted);
-  --color-faint: var(--faint);
 
   --color-main: var(--main);
   --color-main-hover: var(--main-hover);

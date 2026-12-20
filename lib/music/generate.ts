@@ -3,6 +3,7 @@ import type { SpotifyTrack } from "../spotify/types";
 import type { Intent } from "../types";
 import { containsPhrase } from "./intent";
 import { planQueries, type QueryPlan } from "./planner";
+import { normalizeName, uniquePrimaryArtistNames } from "./text";
 
 export type TrackSource = {
   search(query: string, limit: number): Promise<SpotifyTrack[]>;
@@ -46,9 +47,6 @@ const GROUP_ORDER: QueryPlan["group"][] = [
   "era",
   "fallback",
 ];
-
-const normalizeName = (value: string) =>
-  value.normalize("NFKD").toLowerCase().replace(/\s+/g, " ").trim();
 
 const trackKey = (track: SpotifyTrack) => `${track.name.toLowerCase()}|${track.artists[0]?.id ?? ""}`;
 
@@ -177,18 +175,8 @@ export async function generateTracks({
   concurrency = 4,
 }: GenerateOptions): Promise<GeneratedPlaylist> {
   const seedTracks = includeSeeds ? seeds.slice(0, limit) : [];
-  const seedArtists = new Set(
-    seeds.map((track) => normalizeName(primaryArtist(track)?.name ?? "")).filter(Boolean),
-  );
-  const seedArtistNames: string[] = [];
-  const seenSeedArtists = new Set<string>();
-  for (const track of seeds) {
-    const name = primaryArtist(track)?.name?.trim() ?? "";
-    const key = normalizeName(name);
-    if (!key || seenSeedArtists.has(key)) continue;
-    seenSeedArtists.add(key);
-    seedArtistNames.push(name);
-  }
+  const seedArtistNames = uniquePrimaryArtistNames(seeds);
+  const seedArtists = new Set(seedArtistNames.map(normalizeName));
   const seedAlbums = new Set(seeds.map((track) => normalizeName(track.album.name)));
   const relatedArtistSet = new Set(
     relatedArtists
@@ -196,7 +184,7 @@ export async function generateTracks({
       .filter((name) => name.length > 0 && !seedArtists.has(name)),
   );
 
-  const plans = planQueries(intent, seedArtistNames, limit, relatedArtists);
+  const plans = planQueries(intent, seedArtistNames, relatedArtists);
   const responses = await mapLimit(plans, concurrency, async (plan) => {
     try {
       // Era slices only widen the pool; 50 hits each halves the request count.
@@ -225,12 +213,6 @@ export async function generateTracks({
         bestRank: index + 1,
       });
     });
-  }
-
-  if (candidates.size === 0) {
-    throw new Error(
-      "Spotify returned no tracks for this description. Try broader wording or different genres.",
-    );
   }
 
   const allowed = [...candidates.values()].filter((candidate) =>

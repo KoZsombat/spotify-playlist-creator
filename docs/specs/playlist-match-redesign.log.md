@@ -54,8 +54,36 @@ Smart match UI -> checkbox default on sent as smart; honest match source line (l
 Mobile pass -> step changes scroll wizard into view (scroll-mt-24), track rows hide duration below sm and give 44px title links, dashboard section links 44px on mobile, library load failure cached with honest helper | Playwright 390px report2: overflow 0, unnamed 0, only wrapped 16px checkbox inputs flagged; screenshots viewed | yes
 Duplication/copy fixes -> removed duplicate IntentChips from wizard aside; removed unsourced "takes about a minute" dashboard claim; removed LLM_API_KEY from user copy; step copy matches field-filter planner | grep + screenshots | yes
 
+## Review panel
+panel: 2 reviewers, 1 family (cross-family not met) — reviewer-a Standards, reviewer-b Spec; model family single (deepseek)
+tokens: unavailable (runtime does not expose subagent tokens)
+wall: unavailable (runtime does not expose subagent wall to parent)
+Standards findings: README drift (tag:hipster/deep cut), /api/generate route untested, duplicated normalizeName/dedupe, dead `_targetTracks`, dead border/faint tokens, unsanitised quotes in artist/genre search fields, ~30s worst-case expansion latency, substring excludeArtists over-filter (judgment: some temperature/prompt assertions pin tuning).
+Spec findings: era-only brief emitted uncaught fallback queries, empty Spotify pool threw instead of returning warning, route contract untested, seed artists capped at 6 despite 8 UI picks; accepted gaps: seeds bypass isAllowed, LLM artist names not Spotify-verified, Deezer latency (addressed by shared deadline).
+Fix pass: README updated for Smart match + strict queries; planner now year-filters era-only briefs, sanitises quoted fields, caps seeds at 8, drops dead `_targetTracks`; generator returns empty+warnings instead of throwing, uses shared text helpers; similar uses shared 6s deadline for LLM+Deezer, exact excluded-artist matching, shared text helpers, seed cap 8; new generate-service schema/orchestration tested at route contract layer (44 tests); UI handles zero-result result state with recovery actions; dead border/faint tokens removed; landing/STYLE copy mentions Smart match.
+Re-review round 2 (ReviewerStandards): 8 of 9 findings resolved; carried judgment: some test assertions pin request tuning (temperature/model/weights). New finding: shared 6s signal meant an LLM timeout aborted Deezer too, contradicting "any LLM failure" fallback; fixed by giving LLM 4s and Deezer 4s separate signals (at most 8s total, each ≤6s per spec); README/STYLE/log wording updated; `bun test lib/music` 44 pass + typecheck OK + plan_check OK.
+Re-review checks: `bun test` 44 pass, `bun run typecheck` OK, `plan_check` OK, `design_lint` 0 failures; ACCEPT + prod evidence re-run (Task 5).
+
+## Cost Task 5
+budget: standard
+panel: 2 reviewers, 1 family (cross-family not met: model family single — deepseek); tokens: unavailable/not measured; wall: unavailable/not measured
+tokens: not measured
+wall: not measured
+
+## Decisions
+Review fix pass -> README sync; era-only year filters; zero-pool warning/UI recovery; route schema + orchestration service tests; seed cap 8; sanitized quoted fields; shared text helpers; 4s LLM + 4s Deezer separate deadlines so fallback survives LLM timeout; exact excluded-artist match; dead tokens/param removed; planner precedence test pinned | ReviewerStandards + ReviewerSpec round-2 replies (all prior findings resolved; one timeout finding fixed; precedence pinned by test) + 45 tests | yes
+Evidence -> production build screenshots at 1440x900 and 390x844 (landing, dashboard, playlists, create steps/results/created/empty); generate/publish/library responses mocked in browser flows and labeled; real unlinked-account API error states verified separately; synthetic user 'Alex Parker' / 'listener'; no secrets/emails in artifacts | docs/evidence/playlist-match-redesign/ | yes
+
+## Verify
+- ACCEPT: `bun test && bun run typecheck && bun run build` -> exit 0 (45 pass / 0 fail across 3 files; tsc clean; Next build 17 routes)
+- plan_check.py STYLE.md --new -> OK (new)
+- design_lint.py (20 files) -> 0 failures, 0 warnings
+- check.mjs --url http://127.0.0.1:3000/ (prod, dark) -> desktop 1440x900 ok, mobile 390x844 ok
+- Playwright prod flows (20 states) -> overflow 0, unnamed controls 0, h1=1, console errors 0; smart payload true then false; publish payload includes 3 trackIds + intent; zero-result probe shows recovery actions + disabled publish
+- Unverified gaps: live Spotify library/editor populated state and real LLM/Deezer network calls (tests use injected fakes; synthetic session has no linked Spotify account; Deezer contract not called live); TrackPlayer live embed playback not exercised in browser.
+
 ## Resume
 branch: spec/playlist-match-redesign
-last green: `bun run typecheck && bun test` -> tsc exit 0, 38 pass / 0 fail; `design_lint.py` 13 files 0 failures 0 warnings; Playwright 1440/390: landing/dashboard/playlists/detail-error/create steps/result mocks overflow 0, unnamed 0 (Task 4)
-next: Task 5 — production build + final ACCEPT, prod screenshots/evidence, code-review panel, PR
-open: none; live Spotify library/editor populated state and real LLM/Deezer calls unverified without user credentials (documented limitation)
+last green: `bun test && bun run typecheck && bun run build` -> exit 0 (45 tests, 3 files; prod build OK); plan_check OK; design_lint 20 files 0/0; check.mjs 1440/390 ok; Playwright 20 states 0 overflow/unnamed/errors
+next: push branch and open PR (user confirmation pending for normal-profile push/PR); human review of Spotify auth/scopes + live LLM/Deezer/Spotify paths before merge
+open: none

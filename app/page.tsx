@@ -20,7 +20,7 @@ const STEPS = [
   },
   {
     title: "Picks",
-    body: "Add a few tracks you already chose. Their artists steer searches, and the seed tracks can stay in the final list.",
+    body: "Add a few tracks you already chose. Their artists steer searches and Smart match expands them into related artists; the seed tracks can stay in the final list.",
   },
   {
     title: "Review",
@@ -41,12 +41,12 @@ const LIMITS = [
   {
     term: "No mood metadata",
     detail:
-      "Moods and occasions never go to search. Spotify retired audio features, so those words only shape the brief.",
+      "Moods and occasions never go to search. Spotify retired audio features, so those words shape the brief and Smart match instead.",
   },
   {
     term: "Optional LLM",
     detail:
-      "With LLM_API_KEY set, an optional pass refines the parse. A missing key or failed call falls back to the deterministic parser.",
+      "With LLM_API_KEY set, an optional pass refines the parse and Smart match suggests real related artists. Without a key, Smart match uses a related-artist lookup for seed artists.",
   },
   {
     term: "Thin pools",

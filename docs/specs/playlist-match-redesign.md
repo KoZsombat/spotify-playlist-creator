@@ -1,5 +1,5 @@
 # Playlist matching and product-ui redesign
-Status: ready
+Status: done
 Tracker: none
 
 ## Change brief
@@ -46,13 +46,13 @@ Crate is for someone who already has a few songs and a sentence describing the v
 ## Tasks
 - [x] **Task 1 — Strict deterministic engine** (`lib/music/intent.ts`, `lib/music/planner.ts`, `lib/music/generate.ts`, `lib/music/lexicon.ts`, `lib/spotify/provider.ts`, `lib/types.ts`, `lib/music/engine.test.ts`). Dependencies: none.
   - Acceptance: `bun test lib/music/engine.test.ts` passes. Red-first tests cover: no unquoted prompt words in queries (e.g. a junk term like "cheesy" is never searched); no `tag:hipster` track query; no plain-text genre fallback in the provider; `80s only` excludes out-of-era tracks strictly; thin pools return fewer than `limit` with a warning and no `popular hits`/unrelated filler; seed artists are queried and artist cap still holds; clean/veto rules still pass; deterministic output unchanged for identical input.
-- [x] **Task 2 — Smart match expansion (LLM + Deezer)** (`lib/music/similar.ts` new, `lib/music/llm.ts`, `lib/music/planner.ts`, `lib/music/generate.ts`, `app/api/generate/route.ts`, `lib/types.ts`, `lib/music/similar.test.ts`, `lib/music/engine.test.ts`). Dependencies: Task 1.
+- [x] **Task 2 — Smart match expansion (LLM + Deezer)** (`lib/music/similar.ts` new, `lib/music/text.ts` new, `lib/music/generate-service.ts` new, `lib/music/generate-service.test.ts` new, `lib/music/llm.ts`, `lib/music/planner.ts`, `lib/music/generate.ts`, `app/api/generate/route.ts`, `lib/types.ts`, `lib/music/similar.test.ts`, `lib/music/engine.test.ts`). Dependencies: Task 1.
   - Acceptance: `bun test lib/music` passes. `/api/generate` accepts `smart: boolean` (default true); interprets/plans with `relatedArtists` added as a distinct query group; LLM path returns related artist names from prompt + seed artists; missing key, LLM failure, malformed names and Deezer failure fall back cleanly; Deezer path resolves seed artists (`search/artist` → `artist/{id}/related`) and caps/dedupes names; `smart: false` makes no LLM/Deezer call; `GenerateResult` exposes `match: { mode: "smart" | "local"; source: "llm" | "deezer" | "none"; relatedArtists: number }`.
 - [x] **Task 3 — Style system, STYLE.md, shell and landing** (`STYLE.md` new, `app/globals.css`, `app/layout.tsx`, `app/page.tsx`, `components/top-nav.tsx`, `components/sign-in-button.tsx`, `components/sign-out-button.tsx`, `public/logo.svg` optional). Dependencies: none; build order before Task 4.
   - Acceptance: `python3 /Users/zsombor/.agents/skills/product-ui/scripts/plan_check.py STYLE.md --new` exits 0; `bun run typecheck` passes; landing + shell render at 1440×900 and 390×844 without overflow; tokens only in globals.css; no gradients/shadows/glows/borders/dot patterns in changed UI.
 - [x] **Task 4 — Create flow with Smart match and remaining screens** (`components/create/create-wizard.tsx`, `components/create/seed-picker.tsx`, `components/create/intent-chips.tsx`, `components/track-row.tsx`, `components/track-player.tsx`, `components/playlist-card.tsx`, `components/playlist-editor.tsx`, `app/(app)/create/page.tsx`, `app/(app)/dashboard/page.tsx`, `app/(app)/playlists/page.tsx`, `app/(app)/playlists/[playlistId]/page.tsx`, `app/(app)/layout.tsx`, `app/(app)/loading.tsx` new). Dependencies: Tasks 2, 3.
   - Acceptance: `bun run typecheck` passes; create flow sends `smart`, renders toggle + match source + warnings + real stats; empty/loading/error/success states exist for generate, publish, library, editor; main flow keyboard-operable; all screens responsive at 390px with 44px targets; no dead code or raw hex in components.
-- [ ] **Task 5 — Verify, review and log** (`docs/specs/playlist-match-redesign.log.md`, `docs/evidence/playlist-match-redesign/*`). Dependencies: Tasks 1–4.
+- [x] **Task 5 — Verify, review and log** (`docs/specs/playlist-match-redesign.log.md`, `docs/evidence/playlist-match-redesign/*`). Dependencies: Tasks 1–4.
   - Acceptance: `ACCEPT` exits 0; `bun run build` exits 0; verify captures 1440×900 and 390×844 screenshots of the real running app and records results honestly; code-review findings fixed; log has Cost, Decisions and Resume blocks.
 
 ## Verify

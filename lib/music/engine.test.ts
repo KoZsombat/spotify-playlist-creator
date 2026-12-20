@@ -262,9 +262,20 @@ describe("query hygiene", () => {
     }
   });
 
-  test("seed artist queries are deduped and capped at six", () => {
+  test("seed artist queries are deduped and capped at eight", () => {
     const intent = intentFrom("synthwave");
-    const plans = planQueries(intent, ["A", "a", "B", "C", "D", "E", "F", "G"]);
+    const plans = planQueries(intent, [
+      "A",
+      "a",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+    ]);
     const seedQueries = plans.filter((plan) => plan.group === "seed").map((plan) => plan.q);
     expect(seedQueries).toEqual([
       'artist:"A"',
@@ -273,7 +284,36 @@ describe("query hygiene", () => {
       'artist:"D"',
       'artist:"E"',
       'artist:"F"',
+      'artist:"G"',
+      'artist:"H"',
     ]);
+  });
+
+  test("era-only briefs use year field filters instead of catalog fallback", () => {
+    const plans = planQueries(intentFrom("80s only"));
+    expect(plans.map((plan) => plan.q)).toEqual(["year:1980-1989"]);
+    expect(plans.every((plan) => plan.group === "era")).toBe(true);
+
+    const wide = planQueries(intentFrom("classics"));
+    expect(wide.length).toBeGreaterThan(1);
+    expect(wide.every((plan) => /^year:\d{4}-\d{4}$/.test(plan.q))).toBe(true);
+  });
+
+  test("artist names cannot break quoted Spotify fields", () => {
+    const plans = planQueries(
+      intentFrom("synthwave"),
+      ['Bad" Artist\nName'],
+      ['Rel" Artist'],
+    );
+    expect(plans.find((plan) => plan.group === "seed")?.q).toBe(
+      'artist:"Bad Artist Name"',
+    );
+    expect(plans.find((plan) => plan.group === "related")?.q).toBe(
+      'artist:"Rel Artist"',
+    );
+    for (const plan of plans) {
+      expect(plan.q).not.toMatch(/["\r\n]{2,}/);
+    }
   });
 });
 
@@ -355,6 +395,22 @@ describe("strict deterministic matching", () => {
     expect(result.tracks.map((track) => track.id).sort()).toEqual([
       "fallback-1",
       "fallback-2",
+    ]);
+  });
+
+  test("an empty Spotify pool returns an empty list with a warning instead of throwing", async () => {
+    const intent = intentFrom("synthwave");
+    const source: TrackSource = {
+      async search() {
+        return [];
+      },
+    };
+
+    const result = await generateTracks({ intent, source, limit: 10 });
+    expect(result.tracks).toEqual([]);
+    expect(result.stats.candidates).toBe(0);
+    expect(result.stats.warnings).toEqual([
+      "Only 0 of 10 matching tracks were found; off-brief filler was not added.",
     ]);
   });
 
@@ -475,7 +531,7 @@ describe("smart match related artists", () => {
     expect(calls).toContain('artist:"Similar Two"');
     expect(result.tracks[0]?.artists[0]?.name).toBe("Similar One");
 
-    const plans = planQueries(intent, [], 50, ["Similar One", "Similar Two"]);
+    const plans = planQueries(intent, [], ["Similar One", "Similar Two"]);
     const relatedPlans = plans.filter((plan) => plan.group === "related");
     expect(relatedPlans.map((plan) => plan.q)).toEqual([
       'artist:"Similar One"',
@@ -534,7 +590,6 @@ describe("smart match related artists", () => {
     const plans = planQueries(
       intent,
       ["Seed A"],
-      50,
       ["seed a", "R1", "r1", "R2", "R3", "R4", "R5", "R6", "R7"],
     );
     const related = plans.filter((plan) => plan.group === "related");
@@ -555,24 +610,40 @@ describe("smart match related artists", () => {
 
   test("full seed and related budgets still leave room for genre queries", () => {
     const intent = intentFrom("synthwave jazz");
-    const seeds = ["S1", "S2", "S3", "S4", "S5", "S6"];
+    const seeds = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"];
     const related = ["R1", "R2", "R3", "R4", "R5", "R6"];
-    const plans = planQueries(intent, seeds, 50, related);
-    expect(plans.filter((plan) => plan.group === "seed")).toHaveLength(6);
+    const plans = planQueries(intent, seeds, related);
+    expect(plans.filter((plan) => plan.group === "seed")).toHaveLength(8);
     expect(plans.filter((plan) => plan.group === "related")).toHaveLength(6);
     expect(plans.some((plan) => plan.q === 'genre:"synthwave"')).toBe(true);
     expect(plans.length).toBeLessThanOrEqual(18);
   });
 
+  test("query budget keeps all seeds, related artists and genres before extra quoted keywords", () => {
+    const intent = intentFrom('synthwave jazz ambient "slow" "night" "burn"');
+    const seeds = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"];
+    const related = ["R1", "R2", "R3", "R4", "R5", "R6"];
+    const plans = planQueries(intent, seeds, related);
+
+    expect(plans).toHaveLength(18);
+    expect(plans.filter((plan) => plan.group === "seed")).toHaveLength(8);
+    expect(plans.filter((plan) => plan.group === "related")).toHaveLength(6);
+    expect(plans.filter((plan) => plan.group === "genre")).toHaveLength(3);
+    const keywords = plans.filter((plan) => plan.group === "keyword");
+    expect(keywords).toHaveLength(1);
+    expect(keywords[0]?.q).toContain('"slow"');
+    expect(plans.length).toBeLessThanOrEqual(18);
+  });
+
   test("short-range era filters apply to related artist queries", () => {
     const intent = intentFrom("synthwave, 80s only");
-    const plans = planQueries(intent, [], 50, ["Slowdive"]);
+    const plans = planQueries(intent, [], ["Slowdive"]);
     expect(plans.find((plan) => plan.group === "related")?.q).toBe(
       'artist:"Slowdive" year:1980-1989',
     );
 
     const wideIntent = intentFrom("rock, 50s, 2020s");
-    const widePlans = planQueries(wideIntent, [], 50, ["Slowdive"]);
+    const widePlans = planQueries(wideIntent, [], ["Slowdive"]);
     expect(widePlans.find((plan) => plan.group === "related")?.q).toBe('artist:"Slowdive"');
   });
 

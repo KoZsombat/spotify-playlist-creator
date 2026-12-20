@@ -8,6 +8,12 @@ export type QueryPlan = {
 };
 
 const MAX_QUERIES = 18;
+const MAX_SEED_ARTIST_QUERIES = 8;
+const MAX_RELATED_ARTIST_QUERIES = 6;
+
+/** Spotify quoted fields cannot carry quotes or line breaks safely. */
+const cleanQueryText = (value: string) =>
+  value.replace(/["\\\r\n\t]/g, " ").replace(/\s+/g, " ").trim();
 
 /**
  * Spotify's `genre:` field matches track metadata instead of names, so the
@@ -19,7 +25,10 @@ const genreTag = (label: string) => {
   return entry?.spotifyTag ?? label;
 };
 
-const genreQuery = (label: string) => `genre:"${genreTag(label)}"`;
+const genreQuery = (label: string) => {
+  const tag = cleanQueryText(genreTag(label));
+  return tag ? `genre:"${tag}"` : "";
+};
 
 function decadeSlices([start, end]: [number, number]): [number, number][] {
   const slices: [number, number][] = [];
@@ -38,18 +47,22 @@ function decadeSlices([start, end]: [number, number]): [number, number][] {
  * Moods, occasions, languages and instrumental are deliberately not sent to
  * search: Spotify has no metadata for them, so they only match track titles
  * that happen to contain the word. Only field-filtered queries and explicit
- * quoted phrases are issued.
+ * quoted phrases are issued; the generic catalog fallback runs only when the
+ * brief has no structured intent at all.
  */
 export function planQueries(
   intent: Intent,
   seedArtists: readonly string[] = [],
-  _targetTracks = 50,
   relatedArtists: readonly string[] = [],
 ): QueryPlan[] {
   const plans: QueryPlan[] = [];
   const seen = new Set<string>();
-  const genres = intent.genres.slice(0, 3);
+  const genres = intent.genres
+    .map((genre) => genre.trim())
+    .filter(Boolean)
+    .slice(0, 3);
   const primary = genres[0];
+  const primaryQuery = primary ? genreQuery(primary) : "";
   const range = intent.yearRange;
   const shortRange = range !== null && range[1] - range[0] <= 24;
   const yearFilter = shortRange && range ? `year:${range[0]}-${range[1]}` : null;
@@ -64,74 +77,90 @@ export function planQueries(
     return true;
   };
 
-  const seenArtists = new Set<string>();
+  const artistQuery = (artist: string) => {
+    const safe = cleanQueryText(artist);
+    if (!safe) return "";
+    return yearFilter ? `artist:"${safe}" ${yearFilter}` : `artist:"${safe}"`;
+  };
+
   const seedKeys = new Set<string>();
   for (const rawArtist of seedArtists) {
-    const artist = rawArtist.trim();
+    const artist = cleanQueryText(rawArtist);
     const key = artist.toLowerCase();
     if (!key) continue;
     seedKeys.add(key);
-    if (seenArtists.has(key) || seenArtists.size >= 6) continue;
-    seenArtists.add(key);
-    add(
-      yearFilter ? `artist:"${artist}" ${yearFilter}` : `artist:"${artist}"`,
-      "seed",
-      1.3,
-    );
+    if (seedKeys.size > MAX_SEED_ARTIST_QUERIES) continue;
+    add(artistQuery(artist), "seed", 1.3);
   }
 
   let relatedCount = 0;
   for (const rawArtist of relatedArtists) {
-    const artist = rawArtist.trim();
+    const artist = cleanQueryText(rawArtist);
     const key = artist.toLowerCase();
-    if (!artist || seedKeys.has(key) || seenArtists.has(key) || relatedCount >= 6) {
+    if (!artist || seedKeys.has(key) || relatedCount >= MAX_RELATED_ARTIST_QUERIES) {
       continue;
     }
-    const added = add(
-      yearFilter ? `artist:"${artist}" ${yearFilter}` : `artist:"${artist}"`,
-      "related",
-      1.2,
-    );
-    if (!added) continue;
-    seenArtists.add(key);
+    if (!add(artistQuery(artist), "related", 1.2)) continue;
+    seedKeys.add(key);
     relatedCount++;
   }
 
-  if (!intent.yearRange) {
-    for (const genre of genres) add(genreQuery(genre), "genre", 1);
-  } else if (shortRange) {
-    for (const genre of genres) {
-      add(`${genreQuery(genre)} ${yearFilter}`, "genre", 1.05);
+  const slices = range && !shortRange ? decadeSlices(range) : [];
+  const reservedKeywords = Math.min(intent.keywords.length, 3);
+  let sliceBudget = Math.max(0, MAX_QUERIES - plans.length - reservedKeywords);
+
+  if (genres.length > 0) {
+    if (!range) {
+      for (const genre of genres) {
+        const query = genreQuery(genre);
+        if (query) add(query, "genre", 1);
+      }
+    } else if (shortRange) {
+      for (const genre of genres) {
+        const query = genreQuery(genre);
+        if (query) add(`${query} ${yearFilter}`, "genre", 1.05);
+      }
+    } else {
+      // Wide ranges are sliced into `year:` queries Spotify can actually use.
+      outer: for (const genre of genres) {
+        const query = genreQuery(genre);
+        if (!query) continue;
+        for (const [start, end] of slices) {
+          if (sliceBudget <= 0) break outer;
+          const added = add(`${query} year:${start}-${end}`, "era", 0.9);
+          if (added) sliceBudget--;
+        }
+      }
     }
-  } else {
-    // Wide ranges are sliced into `year:` queries Spotify can actually use.
-    const reservedKeywords = Math.min(intent.keywords.length, 3);
-    let sliceBudget = Math.max(0, MAX_QUERIES - plans.length - reservedKeywords);
-    const slices = decadeSlices(intent.yearRange);
-    outer: for (const genre of genres) {
+  } else if (range) {
+    // Era-only briefs still use field filters instead of the generic catalog fallback.
+    if (shortRange) {
+      add(`year:${range[0]}-${range[1]}`, "era", 0.9);
+    } else {
       for (const [start, end] of slices) {
-        if (sliceBudget <= 0) break outer;
-        const added = add(
-          `${genreQuery(genre)} year:${start}-${end}`,
-          "era",
-          0.9,
-        );
-        if (added) sliceBudget--;
+        if (sliceBudget <= 0) break;
+        if (add(`year:${start}-${end}`, "era", 0.9)) sliceBudget--;
       }
     }
   }
 
   for (const rawKeyword of intent.keywords.slice(0, 3)) {
-    const keyword = rawKeyword.replace(/"/g, "").replace(/\s+/g, " ").trim();
+    const keyword = cleanQueryText(rawKeyword.replace(/"/g, ""));
     if (!keyword) continue;
     add(
-      primary ? `"${keyword}" ${genreQuery(primary)}` : `"${keyword}"`,
+      primaryQuery ? `"${keyword}" ${primaryQuery}` : `"${keyword}"`,
       "keyword",
       0.7,
     );
   }
 
-  if (plans.length === 0) {
+  const hasStructuredIntent =
+    genres.length > 0 ||
+    intent.keywords.length > 0 ||
+    range !== null ||
+    seedKeys.size > 0 ||
+    relatedCount > 0;
+  if (plans.length === 0 && !hasStructuredIntent) {
     add("popular hits", "fallback", 0.6);
     add("indie mix", "fallback", 0.55);
   }

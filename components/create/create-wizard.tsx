@@ -641,7 +641,7 @@ export function CreateWizard() {
                   </p>
                   <TrackListSkeleton />
                 </div>
-              ) : tracks.length === 0 ? (
+              ) : !result ? (
                 <div className="space-y-4">
                   <div>
                     <h3 className="text-base font-semibold">
@@ -697,7 +697,9 @@ export function CreateWizard() {
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-base font-semibold">
-                        {plural(tracks.length, "track")} ready
+                        {tracks.length === 0
+                          ? "No matching tracks found"
+                          : `${plural(tracks.length, "track")} ready`}
                       </h3>
                       {result ? <StatsLine result={result} /> : null}
                     </div>
@@ -768,30 +770,64 @@ export function CreateWizard() {
                     </p>
                   </div>
 
-                  <div className="max-h-[30rem] space-y-0.5 overflow-y-auto pr-1">
-                    {tracks.map((track, index) => (
-                      <TrackRow
-                        key={track.id}
-                        track={track}
-                        index={index + 1}
-                        action={
-                          <button
-                            type="button"
-                            aria-label={`Remove ${track.name}`}
-                            disabled={busy}
-                            className="grid size-11 shrink-0 place-items-center rounded-pill text-muted transition-colors duration-150 hover:bg-surface-3 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none sm:size-8"
-                            onClick={() =>
-                              setTracks((current) =>
-                                current.filter((item) => item.id !== track.id),
-                              )
-                            }
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </button>
-                        }
-                      />
-                    ))}
-                  </div>
+                  {tracks.length === 0 ? (
+                    <div className="rounded-panel bg-surface-2 p-4">
+                      <p className="text-sm font-medium">
+                        No tracks matched this brief on Spotify.
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted">
+                        Broaden the brief in step 2 or add a pick in step 3, then
+                        generate again. Nothing off-brief was added.
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm h-11 sm:h-9"
+                          onClick={() => {
+                            setError(null);
+                            setStep(1);
+                          }}
+                        >
+                          Edit brief
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm h-11 sm:h-9"
+                          onClick={() => {
+                            setError(null);
+                            setStep(2);
+                          }}
+                        >
+                          Add a pick
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="max-h-[30rem] space-y-0.5 overflow-y-auto pr-1">
+                      {tracks.map((track, index) => (
+                        <TrackRow
+                          key={track.id}
+                          track={track}
+                          index={index + 1}
+                          action={
+                            <button
+                              type="button"
+                              aria-label={`Remove ${track.name}`}
+                              disabled={busy}
+                              className="grid size-11 shrink-0 place-items-center rounded-pill text-muted transition-colors duration-150 hover:bg-surface-3 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none sm:size-8"
+                              onClick={() =>
+                                setTracks((current) =>
+                                  current.filter((item) => item.id !== track.id),
+                                )
+                              }
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
 
                   <div className="space-y-4 rounded-panel bg-surface-2 p-4">
                     <label className="block" htmlFor="playlist-destination">
