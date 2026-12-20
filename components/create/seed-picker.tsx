@@ -6,7 +6,7 @@ import { PlayTrackButton } from "@/components/track-player";
 import { api } from "@/lib/client-utils";
 import type { PlaylistSummaryDTO, TrackDTO } from "@/lib/types";
 
-const MAX_SEEDS = 8;
+const MAX_SEEDS = 200;
 
 type Mode = "search" | "liked" | "playlist";
 
@@ -68,6 +68,15 @@ export function SeedPicker({
   const [error, setError] = useState<PickerError | null>(null);
   const [searchNonce, setSearchNonce] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const picksRef = useRef<HTMLUListElement>(null);
+  const lastSeedCount = useRef(seeds.length);
+
+  useEffect(() => {
+    const grew = seeds.length > lastSeedCount.current;
+    lastSeedCount.current = seeds.length;
+    const list = picksRef.current;
+    if (grew && list) list.scrollTop = list.scrollHeight;
+  }, [seeds.length]);
 
   const trimmedQuery = query.trim();
 
@@ -112,13 +121,23 @@ export function SeedPicker({
   function add(track: TrackDTO) {
     if (seeds.length >= MAX_SEEDS || isSelected(track.id)) return;
     onChange([...seeds, track]);
-    // Clear the query and its dropdown so the next pick starts fresh.
-    setQuery("");
-    setResults([]);
-    setSearching(false);
     setError(null);
     inputRef.current?.focus();
   }
+
+  const addMany = (tracks: TrackDTO[]) => {
+    if (seeds.length >= MAX_SEEDS) return;
+    setError(null);
+    const next = [...seeds];
+    const ids = new Set(next.map((seed) => seed.id));
+    for (const track of tracks) {
+      if (next.length >= MAX_SEEDS) break;
+      if (ids.has(track.id)) continue;
+      ids.add(track.id);
+      next.push(track);
+    }
+    if (next.length !== seeds.length) onChange(next);
+  };
 
   function remove(id: string) {
     onChange(seeds.filter((seed) => seed.id !== id));
@@ -131,7 +150,7 @@ export function SeedPicker({
     setError(null);
     setSourceTracks([]);
     try {
-      const data = await api<{ tracks: TrackDTO[] }>("/api/library/liked");
+      const data = await api<{ tracks: TrackDTO[] }>("/api/library/liked?limit=200");
       setSourceTracks(data.tracks);
     } catch (cause) {
       setError({
@@ -173,7 +192,7 @@ export function SeedPicker({
     setSourceTracks([]);
     try {
       const data = await api<{ tracks: { track: TrackDTO }[] }>(
-        `/api/library/playlists/${playlistId}?limit=100`,
+        `/api/library/playlists/${playlistId}?limit=200`,
       );
       setSourceTracks(data.tracks.map((item) => item.track));
     } catch (cause) {
@@ -246,6 +265,27 @@ export function SeedPicker({
     </div>
   );
 
+  const renderList = (tracks: TrackDTO[], noun: string) => (
+    <div className="space-y-1">
+      {tracks.length > 0 ? (
+        <div className="flex items-center justify-between gap-3 px-2">
+          <p className="text-[10px] font-medium tracking-[0.18em] uppercase text-muted">
+            {tracks.length} {noun}
+          </p>
+          <button
+            type="button"
+            onClick={() => addMany(tracks)}
+            disabled={seeds.length >= MAX_SEEDS || tracks.every((track) => isSelected(track.id))}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-pill px-3 text-[11px] font-medium text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted motion-reduce:transition-none sm:min-h-8 sm:px-2"
+          >
+            Add all
+          </button>
+        </div>
+      ) : null}
+      <div className="max-h-72 space-y-0.5 overflow-y-auto pr-1">{tracks.map(renderResult)}</div>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       <div className="space-y-3">
@@ -265,10 +305,10 @@ export function SeedPicker({
         </div>
         {seeds.length === 0 ? (
           <p className="rounded-panel bg-surface px-4 py-3 text-xs leading-relaxed text-muted">
-            Optional. Add tracks you already want in the mix and the engine builds around them.
+            Optional. Add up to {MAX_SEEDS} tracks you already want — the engine builds around them.
           </p>
         ) : (
-          <ul className="space-y-1">
+          <ul ref={picksRef} className="max-h-72 space-y-1 overflow-y-auto pr-1">
             {seeds.map((track) => (
               <li
                 key={track.id}
@@ -382,9 +422,7 @@ export function SeedPicker({
               }}
             />
           ) : (
-            <div className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
-              {results.map(renderResult)}
-            </div>
+            renderList(results, "results")
           )}
         </div>
       ) : null}
@@ -399,9 +437,7 @@ export function SeedPicker({
             onAction={() => selectMode("search")}
           />
         ) : (
-          <div className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
-            {sourceTracks.map(renderResult)}
-          </div>
+          renderList(sourceTracks, "tracks")
         )
       ) : null}
 
@@ -429,9 +465,7 @@ export function SeedPicker({
               onAction={exitPlaylist}
             />
           ) : (
-            <div className="max-h-72 space-y-0.5 overflow-y-auto pr-1">
-              {sourceTracks.map(renderResult)}
-            </div>
+            renderList(sourceTracks, "tracks")
           )}
         </div>
       ) : null}

@@ -1,7 +1,7 @@
 # Crate — Spotify playlist creator
 
 Sign in with Spotify, set the playlist basics, describe the music in your own words, optionally
-add a few tracks you already chose, let Smart match expand the brief and picks into similar
+add up to 200 tracks you already chose, let Smart match expand the brief and picks into similar
 artists, review the generated tracklist, and publish it to your account.
 
 Built with Next.js 15 (App Router), Better Auth, Postgres, Tailwind v4 and Bun.
@@ -44,7 +44,8 @@ calls endpoints that are still available. Generation is search-driven:
    The final list is interleaved across query groups so vibes do not clump.
 6. **Review & publish** — playlist size is configurable from 10 to 200 tracks; nothing is written
    to Spotify until the user presses create. Then the app creates the playlist, adds at most 100
-   tracks per request, and stores a local record.
+   tracks per request, and stores a local record. The wizard draft (basics, brief, picks and any
+   generated tracks) is kept in `localStorage` and restored on reload; publishing clears it.
 
 ## Prerequisites
 
@@ -60,8 +61,10 @@ calls endpoints that are still available. Generation is search-driven:
    Spotify rejects `localhost` redirect URIs — use the loopback IP.
 3. Open the app → **Settings** and copy **Client ID** and **Client Secret**.
 4. Still in **Settings → User Management**, add the Spotify account(s) that will sign in.
-   New apps are in development mode and capped at 25 allowlisted users. For more users you must
-   request an extended quota from Spotify.
+   New apps start in development mode: the app owner needs Premium, and up to 5 authenticated
+   users can be allowlisted. Development mode cannot be switched off from the dashboard;
+   extended quota is only granted to eligible organizations (see
+   [Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)).
 
 ## 2. Configure environment
 
@@ -184,7 +187,7 @@ route independent from the panel.
    - Optional: `SPOTIFY_MARKET`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
 6. In the Spotify dashboard add the production redirect URI
    `https://crate.example.com/api/auth/callback/spotify` (keep the `127.0.0.1` one for local dev)
-   and allowlist every Spotify account that will sign in (development mode caps it at 25).
+   and allowlist every Spotify account that will sign in (development mode caps it at 5).
 7. Deploy. The first deployment builds the image on the panel host; compose `build:` services
    require a repository source, so do not switch the project to an inline compose file. A small
    VM may need more RAM for `next build`.
@@ -227,10 +230,13 @@ Tokens are stored encrypted (Better Auth `encryptOAuthTokens`) and always read t
 
 ## API
 
-All routes require a Spotify session except `/api/auth/*`.
+All routes require a Spotify session except `/api/auth/*`, `/api/sign-in/spotify` and
+`/api/spotify/status`.
 
 | Route                               | Method      | Purpose                                    |
 | ----------------------------------- | ----------- | ------------------------------------------ |
+| `/api/sign-in/spotify`              | GET         | Starts Spotify OAuth; a plain link, so it works without client JS |
+| `/api/spotify/status`               | GET         | Diagnostic: deployed Client ID, redirect URI, credential validity, last OAuth callback outcome and the caller's session state |
 | `/api/health`                        | GET         | DB-aware health probe for Launchpad                       |
 | `/api/generate`                     | POST        | `{description, seedIds, includeSeeds, smart, limit}` → tracks + intent + engine + stats (incl. warnings) + match source |
 | `/api/interpret`                    | POST        | `{description}` → parsed intent only       |
@@ -280,8 +286,8 @@ Start with `AGENTS.md` for operating rules, then:
 ## Known limits
 
 - Spotify search pages cap at 10 results, a query returns at most 100 hits, and playlist item
-  pages cap at 50; the client paginates. Playlists can request 10–200 tracks, but narrow briefs
-  can still yield fewer — the UI shows the real count.
+  pages cap at 50; the client paginates. Playlists can request 10–200 tracks, and you can pick
+  at most 200 seeds; narrow briefs can still yield fewer — the UI shows the real count.
 - Development mode ships a small daily API quota (`QUOTA_EXCEEDED`). Search results are cached
   for five minutes and large playlists spread across era slices, but heavy use can still exhaust
   it; the app then reports the quota and when it recovers.
@@ -293,5 +299,7 @@ Start with `AGENTS.md` for operating rules, then:
   market: `SPOTIFY_MARKET` (default `US`) is used when the brief names no language.
 - Playlist contents are readable only for playlists you own or collaborate on; followed
   playlists appear as metadata but cannot be used as a track source.
-- Development mode allows 25 allowlisted Spotify accounts (grandfathered apps keep more).
+- Development mode allows up to 5 authenticated Spotify accounts on the app's allowlist and
+  requires the app owner to have Premium. Extended quota (unlimited users) is reserved for
+  eligible organizations, so individual projects stay capped at those 5 accounts.
 - The app is single-tenant per signed-in user; there is no admin surface.

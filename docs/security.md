@@ -18,7 +18,16 @@ Rules for secrets, auth, untrusted input and evidence in this repository.
   `playlist-modify-public`, `playlist-modify-private`, `user-library-read`.
 - OAuth tokens are encrypted (`encryptOAuthTokens`) and read only through
   `auth.api.getAccessToken` (via `lib/session.ts`), never by querying `account.accessToken`
-  directly. Every API route except `/api/auth/*` and `/api/health` requires a session.
+  directly. Every API route except `/api/auth/*`, `/api/sign-in/spotify`, `/api/spotify/status`
+  and `/api/health` requires a session.
+- `/api/sign-in/spotify` starts Better Auth's Spotify OAuth server-side and forwards its state/PKCE
+  cookies; `onAPIError.errorURL` sends callback failures to `/?spotify_error=1`.
+- `/api/spotify/status` is a public diagnostic: it returns deployed Client ID (not secret),
+  redirect URI, credential validity, the last OAuth callback status/location (never codes or
+  tokens) and the caller's own session id/email only when their session cookie is present; the
+  credential check is cached 60s and the issued token is discarded.
+- Wizard drafts in browser `localStorage` hold playlist content only (basics, brief, picks,
+  generated tracks), never tokens or secrets, and clear on publish/reset.
 - `app/(app)/layout.tsx` redirects signed-out users to `/`; API routes use `requireUser()` /
   `requireSpotify()`.
 - `BETTER_AUTH_URL` must match the public origin exactly (OAuth callback, trusted origin,
@@ -30,14 +39,15 @@ Rules for secrets, auth, untrusted input and evidence in this repository.
   schema (e.g. `generateRequestSchema`, create/patch/append schemas). Invalid JSON → 400;
   schema issues → 400 with the field path; unknown errors → 500 with message logged server-side.
 - Track/playlist IDs are validated as 22-char Spotify IDs; limits are bounded (10–200 tracks,
-  1–200 IDs, description ≤ 1200 chars).
+  up to 200 picks/IDs, description ≤ 1200 chars).
 - User-supplied text reaches search only through cleaned, quoted field filters (`cleanQueryText`
   strips quotes, backslashes, newlines and tabs).
 
 ## Outbound calls and degradation
 
-- Spotify client: 4 attempts on rate limits, explicit `QUOTA_EXCEEDED` message, 401/403
-  remediation messages; `SpotifyError` mapped to HTTP via `toHttpError`.
+- Spotify client: retries dropped requests and rate limits, 5-minute in-memory search cache,
+  explicit `QUOTA_EXCEEDED` message, 401/403 remediation messages; `SpotifyError` mapped to HTTP
+  via `toHttpError`.
 - LLM interpretation and Smart match have failure isolation: missing key, timeout, bad JSON or
   schema mismatch silently fall back to the deterministic parser / Deezer / `none`.
 - Smart match phases use `AbortSignal.timeout(4000)` each; requests never throw to the caller.

@@ -51,8 +51,8 @@ export default async function DashboardPage() {
             Hey {firstName}, what should this one sound like?
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-            Describe a vibe in your own words, anchor it with a few tracks, and publish the playlist
-            to Spotify when it looks right.
+            Describe a vibe in your own words, anchor it with a few tracks, and publish a playlist
+            of up to 200 tracks to Spotify when it looks right.
           </p>
         </div>
         <Link href="/create" className="btn-primary shrink-0">

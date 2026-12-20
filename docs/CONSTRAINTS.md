@@ -38,7 +38,9 @@ drive-by edit.
 - A generic catalog fallback runs only when the brief has no structured intent at all.
 - Up to 18 weighted queries; 8 seed-artist queries, 6 related-artist queries; default 2 tracks
   per artist, relaxed only when the pool is thin; max 100 hits per query and 10–200 tracks per
-  playlist.
+  playlist. Accept up to 200 picks/seedIds; only the first 8 seed artists become `artist:` queries.
+- Wizard draft persistence uses browser `localStorage` for non-secret playlist content only; it
+  is cleared on publish/reset and must never contain tokens or credentials.
 
 ## Smart match
 
@@ -61,9 +63,9 @@ drive-by edit.
 - Never read, print, log or commit `.env` values; API error messages and doctor output show env
   key names and remediation only. CI uses non-secret stub env.
 - No test or CI step may call Spotify, Deezer or an LLM; use injected fetch, fakes and mocks.
-- The 3 oracle test files (`lib/music/engine.test.ts`, `lib/music/similar.test.ts`,
-  `lib/music/generate-service.test.ts`, 47 tests) stay byte-identical during hardening; any
-  change needs a spec clause.
+- The 3 baseline oracle test files (`lib/music/engine.test.ts`, `lib/music/similar.test.ts`,
+  `lib/music/generate-service.test.ts`, 47 tests) stayed byte-identical during hardening; any
+  later change (e.g. remote main's additive tests) is recorded in the spec log.
 - Zero ESLint warnings; formatting is Prettier 3 on code/config only (docs, README, STYLE,
   lockfile ignored).
 

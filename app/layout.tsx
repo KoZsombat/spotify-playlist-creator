@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Crate — a playlist from a sentence",
   description:
-    "Sign in with Spotify, describe the music in your own words, add a few anchor tracks, and review a playlist of 10 to 200 tracks before publishing.",
+    "Sign in with Spotify, describe the music in your own words, add a few anchor tracks, and review a playlist of 10–200 tracks before publishing.",
   icons: {
     icon: "/logo.svg",
     shortcut: "/logo.svg",

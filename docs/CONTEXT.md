@@ -9,7 +9,7 @@ written to Spotify until the user presses create.
 
 | Term | Meaning |
 |---|---|
-| Seed / pick | A track the user already chose (step 3, "Your picks") used as context and an anchor for artist queries and affinity scoring. |
+| Seed / pick | A track the user already chose (step 3, "Your picks", up to 200) used as context and an anchor for artist queries and affinity scoring; only the first 8 seed artists become `artist:` queries. |
 | Anchor | A seed track or named artist whose vibe the brief is expected to match. |
 | Smart match | On by default; expands the brief and seed artists into related artists (LLM first, keyless Deezer fallback), then plans `artist:` queries for them. Toggleable off (`smart: false` = local matching only). |
 | Related artist | An artist returned by Smart match (`MatchSource` `llm` or `deezer`), capped at 10 and never a seed or vetoed artist. |
@@ -30,7 +30,9 @@ Next.js 15 App Router + React 19 + Tailwind v4 on Bun, Better Auth (Spotify OAut
 | Route | Method | Purpose / files |
 |---|---|---|
 | `/` | page | Landing + Spotify sign-in (`app/page.tsx`, `components/sign-in-button.tsx`) |
-| `/api/auth/*` | GET/POST | Better Auth handler (`app/api/auth/[...all]/route.ts`, `lib/auth.ts`) |
+| `/api/auth/*` | GET/POST | Better Auth handler (`app/api/auth/[...all]/route.ts`, `lib/auth.ts`, `lib/oauth-debug.ts`) |
+| `/api/sign-in/spotify` | GET | Starts Spotify OAuth via server redirect; a plain link works without client JS (`app/api/sign-in/spotify/route.ts`) |
+| `/api/spotify/status` | GET | Public diagnostic: deployed Client ID/redirect URI, credential validity, last OAuth callback outcome, caller session state; never returns secrets (`app/api/spotify/status/route.ts`) |
 | `/dashboard` | page | Local creations overview (`app/(app)/dashboard/page.tsx`) |
 | `/create` | page | 4-step wizard (`app/(app)/create/page.tsx`, `components/create/create-wizard.tsx`) |
 | `/playlists`, `/playlists/[playlistId]` | page | Local library and editor (`components/playlist-editor.tsx`) |
@@ -49,7 +51,7 @@ Then `docs/CONSTRAINTS.md`, `docs/security.md`, `docs/feature-map.md`, `docs/mis
 
 ## Known limits
 
-- Spotify dev mode: 25 allowlisted accounts, small daily API quota (`QUOTA_EXCEEDED`), retired
+- Spotify dev mode: up to 5 allowlisted authenticated accounts and an owner with Premium, small daily API quota (`QUOTA_EXCEEDED`), retired
   endpoints (no recommendations, related-artists, audio features, batch fetches, track popularity
   or artist genres); search caps 10 results per page and 100 per query, playlist item pages cap
   50, publish adds at most 100 tracks per request.
@@ -59,6 +61,9 @@ Then `docs/CONSTRAINTS.md`, `docs/security.md`, `docs/feature-map.md`, `docs/mis
   popularity and genre vetoes work from text (titles, albums, artist names).
 - LLM is optional: without `LLM_API_KEY`, interpretation uses the deterministic parser and Smart
   match falls back to Deezer for seed artists (or stays local with no seeds).
-- Playlists request 10–200 tracks; narrow briefs can yield fewer with a warning. Followed
+- Playlists request 10–200 tracks and accept up to 200 picks/seed tracks; narrow briefs can yield fewer with a warning. Followed
   playlists appear as metadata but cannot be used as a track source. Single-tenant per signed-in
   user; no admin surface.
+- The wizard draft (basics, brief, picks, generated result/tracks) persists in browser
+  `localStorage` and restores on reload; publishing or resetting clears it. No tokens or secrets
+  are stored there.

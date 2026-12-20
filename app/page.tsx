@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { redirect } from "next/navigation";
 import { SignInButton } from "@/components/sign-in-button";
-import { spotifyConfigured } from "@/lib/auth";
+import { publicOrigin, spotifyConfigured } from "@/lib/auth";
 import { interpretHeuristic, summarizeIntent } from "@/lib/music/intent";
 import { planQueries } from "@/lib/music/planner";
 import { getSession } from "@/lib/session";
@@ -68,17 +68,28 @@ const QUERY_GROUP_LABELS: Record<string, string> = {
   fallback: "Catalog fallback",
 };
 
-const PUBLIC_ORIGIN = (process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, "");
-const SPOTIFY_REDIRECT_URI = `${PUBLIC_ORIGIN}/api/auth/callback/spotify`;
+const SPOTIFY_REDIRECT_URI = `${publicOrigin}/api/auth/callback/spotify`;
 
 export default async function LandingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{
+    error?: string | string[];
+    error_description?: string | string[];
+    spotify_error?: string;
+  }>;
 }) {
   const session = await getSession();
   if (session) redirect("/dashboard");
-  const { error } = await searchParams;
+  const params = await searchParams;
+  const rawErrors = Array.isArray(params.error) ? params.error : params.error ? [params.error] : [];
+  // `spotify_auth` was the old sentinel; keep old links working without
+  // printing a fake error code.
+  const errorCode = rawErrors.filter((code) => code !== "spotify_auth").at(-1);
+  const errorDescription = Array.isArray(params.error_description)
+    ? params.error_description[0]
+    : params.error_description;
+  const signInFailed = params.spotify_error !== undefined || rawErrors.length > 0;
 
   const sampleIntent = interpretHeuristic(SAMPLE_BRIEF);
   sampleIntent.summary = summarizeIntent(sampleIntent);
@@ -102,6 +113,9 @@ export default async function LandingPage({
             <h1 className="mt-4 text-display font-semibold tracking-[-0.02em] text-balance">
               A playlist from a sentence
             </h1>
+            <p className="mt-3 text-base font-medium text-tone-accent">
+              Get 10 to 200 tracks, tuned to it.
+            </p>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-muted">
               Sign in with Spotify, describe the music in your own words, add a few tracks you
               already want, and review the generated list before anything is published.
@@ -109,7 +123,10 @@ export default async function LandingPage({
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="w-full sm:w-64">
-                <SignInButton />
+                {/* Absolute so a visitor who landed on http:// still starts
+                    OAuth on the canonical https origin, where the Secure
+                    state cookie is accepted. */}
+                <SignInButton href={`${publicOrigin}/api/sign-in/spotify`} />
               </div>
               <a
                 href="#how"
@@ -120,15 +137,39 @@ export default async function LandingPage({
               </a>
             </div>
 
-            {error ? (
-              <p
+            {signInFailed ? (
+              <div
                 role="alert"
-                className="mt-4 max-w-lg rounded-control bg-danger/10 px-4 py-3 text-sm text-danger"
+                className="mt-4 max-w-lg rounded-panel bg-danger/10 px-4 py-3 text-sm leading-relaxed text-danger"
               >
-                Spotify sign-in did not complete. The Spotify app must list{" "}
-                <span className="font-mono break-all">{SPOTIFY_REDIRECT_URI}</span> exactly and
-                allowlist this account.
-              </p>
+                <p>
+                  Spotify sign-in did not complete
+                  {errorCode ? ` (${errorCode})` : ""}. The Spotify app must register{" "}
+                  <span className="font-mono break-all">{SPOTIFY_REDIRECT_URI}</span> exactly, and
+                  your account must be on the app&apos;s{" "}
+                  <span className="font-medium">User Management</span> list while the app is in
+                  development mode.
+                </p>
+                {errorDescription ? (
+                  <p className="mt-2 break-words font-mono text-xs">{errorDescription}</p>
+                ) : null}
+                <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  <a
+                    href="https://developer.spotify.com/dashboard"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium underline underline-offset-2"
+                  >
+                    Open the Spotify dashboard
+                  </a>
+                  <a
+                    href="/api/spotify/status"
+                    className="font-medium underline underline-offset-2"
+                  >
+                    Check the deployed credentials
+                  </a>
+                </p>
+              </div>
             ) : null}
           </div>
 
@@ -200,6 +241,11 @@ export default async function LandingPage({
                 <span className="font-mono text-tone-accent">developer.spotify.com/dashboard</span>
               </li>
               <li>
+                Set Website{" "}
+                <span className="font-mono break-all text-tone-accent">{publicOrigin}</span> and
+                APIs used <span className="font-medium">Web API</span>
+              </li>
+              <li>
                 Add redirect URI{" "}
                 <span className="font-mono break-all text-tone-accent">{SPOTIFY_REDIRECT_URI}</span>
               </li>
@@ -209,7 +255,7 @@ export default async function LandingPage({
                 server
               </li>
               <li>
-                Add your Spotify account under User Management; development mode caps it at 25
+                Add your Spotify account under User Management; development mode caps it at 5
                 allowlisted accounts
               </li>
             </ol>
@@ -295,7 +341,7 @@ export default async function LandingPage({
             </p>
           </div>
           <div className="w-full sm:w-64">
-            <SignInButton />
+            <SignInButton href={`${publicOrigin}/api/sign-in/spotify`} />
           </div>
         </section>
       </main>

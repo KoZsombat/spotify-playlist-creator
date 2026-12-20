@@ -70,9 +70,14 @@ Workplace plan removed -> `git rm docs/workplace-plan.md`; docs now trust-doc se
 - `docs/workplace-plan.md` removed; `sh scripts/program-check.sh` -> exit 0; docs files are the trust-doc set + specs/README + active spec/log
 - CI not executed on GitHub because branch is local (no push/PR/merge per user decision); workflow YAML parsed locally and mirrors the verified local command order.
 
+## Post-completion sync with origin/main
+- On user request to push/open PR, `git fetch origin` showed origin/main had diverged (Nov 21 commits: 200 picks, localStorage draft, server sign-in route, OAuth status diagnostics, client caching, 5-user dev-mode docs). Merged origin/main into spec/agent-workplace with two conflict-resolution workers (backend/API/music + frontend landing/wizard/seed picker/sign-in) preserving both feature sets.
+- Resolution highlights: generate-service seedIds max 200; generateTracks keeps strict engine + early return when picks fill the playlist + warnings:[]; README combines remote facts with Smart match/Docs/Scripts; landing keeps borderless parser ledger + remote OAuth error panel/publicOrigin/5-user copy; wizard keeps Smart match/warnings/zero-result + localStorage draft/200 picks; seed picker MAX_SEEDS 200; sign-in is link-based `/api/sign-in/spotify`.
+- Post-merge checks: `bun run format && bun run lint && bun run typecheck && bun test` -> all exit 0; 145 tests pass / 0 fail across 12 files (remote added 3 tests including lib/spotify/client.test.ts; 47 baseline assertions retained, engine.test.ts hash changed by additive remote tests). Trust docs updated for merged features (CONTEXT/CONSTRAINTS/security/decisions/EXEMPLARS/feature-map/mistakes).
+
 ## Resume
 branch: spec/agent-workplace
-baseline commit: cf8564d (main fast-forwarded from spec/playlist-match-redesign)
-last green: `bun run doctor && bash verify.sh` -> exit 0 (142 tests, 11 files; build OK; program/doc checks OK); fresh clone verify exit 0
-next: local work complete on spec/agent-workplace — no push, PR or merge (user choice); when asked to ship, run review, then push/open PR; strip active spec/log on merge cleanup
+baseline commit: cf8564d (main fast-forwarded from spec/playlist-match-redesign; origin/main merged after initial completion)
+last green: post-merge `bun run format && bun run lint && bun run typecheck && bun test` -> exit 0 (145 tests, 12 files); full ACCEPT/fresh-clone rerun before push
+next: push spec/agent-workplace and open PR (user approved); strip active spec/log on merge cleanup
 open: none; CI workflow has not run on GitHub yet
