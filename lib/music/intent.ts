@@ -183,23 +183,16 @@ function extractArtists(text: string): string[] {
   return found.slice(0, 6);
 }
 
-function extractKeywords(text: string, claimed: AliasMatch[]): string[] {
+function extractKeywords(text: string): string[] {
   const keywords: string[] = [];
 
-  // Quoted phrases are strong, explicit user intent.
+  // Only phrases the user explicitly quoted may be sent to search; leftover
+  // unquoted words are too ambiguous to become queries.
   for (const match of text.matchAll(/"([^"]{2,40})"/g)) {
     const value = (match[1] ?? "").trim();
     if (value) keywords.push(value);
   }
 
-  const claimedSpans: [number, number][] = claimed.map((c) => [c.start, c.end]);
-  const leftovers = stripSpans(text, claimedSpans);
-  for (const word of leftovers.split(/[^\p{L}\p{N}'-]+/u)) {
-    if (word.length < 4 || STOPWORDS.has(word)) continue;
-    if (keywords.some((key) => key.toLowerCase() === word)) continue;
-    keywords.push(word);
-    if (keywords.length >= 6) break;
-  }
   return keywords;
 }
 
@@ -241,7 +234,7 @@ export function interpretHeuristic(description: string): Intent {
       entry.words.map(normalize),
     ),
   );
-  const keywords = extractKeywords(positive, claimed).filter(
+  const keywords = extractKeywords(positive).filter(
     (keyword) =>
       !excludedLabels.has(keyword.toLowerCase()) &&
       !languageWords.has(normalize(keyword)),

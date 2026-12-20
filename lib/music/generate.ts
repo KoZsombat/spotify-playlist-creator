@@ -2,7 +2,7 @@ import { mapLimit } from "../async";
 import type { SpotifyTrack } from "../spotify/types";
 import type { Intent } from "../types";
 import { containsPhrase } from "./intent";
-import { fallbackQuery, planQueries, type QueryPlan } from "./planner";
+import { planQueries, type QueryPlan } from "./planner";
 
 export type TrackSource = {
   search(query: string, limit: number): Promise<SpotifyTrack[]>;
@@ -24,6 +24,7 @@ export type GeneratedPlaylist = {
     candidates: number;
     sourceTracks: number;
     artistCap: number;
+    warnings: string[];
   };
 };
 
@@ -39,10 +40,8 @@ type Scored = { track: SpotifyTrack; score: number; groups: Candidate["groups"] 
 const GROUP_ORDER: QueryPlan["group"][] = [
   "seed",
   "genre",
-  "language",
   "keyword",
   "era",
-  "deep",
   "fallback",
 ];
 
@@ -58,6 +57,13 @@ function primaryArtist(track: SpotifyTrack) {
 function isAllowed(track: SpotifyTrack, intent: Intent): boolean {
   if (track.is_local || !track.id) return false;
   if (!intent.explicitAllowed && track.explicit) return false;
+
+  if (intent.yearRange) {
+    const rawYear = (track.album.release_date ?? "").slice(0, 4);
+    const year = rawYear.length === 4 ? Number(rawYear) : Number.NaN;
+    const [start, end] = intent.yearRange;
+    if (!Number.isFinite(year) || year < start || year > end) return false;
+  }
 
   const artists = track.artists.map((artist) => normalizeName(artist.name));
   if (
@@ -98,12 +104,6 @@ function scoreCandidate(candidate: Candidate, context: ScoreContext): number {
   let groupTotal = 0;
   for (const weight of groups.values()) groupTotal += weight;
   score += Math.min(groupTotal, 1.9);
-
-  const year = Number((track.album.release_date ?? "").slice(0, 4));
-  if (intent.yearRange && Number.isFinite(year) && year > 1900) {
-    const [start, end] = intent.yearRange;
-    score += year >= start && year <= end ? 0.5 : -0.8;
-  }
 
   // Track popularity was removed from the Web API in February 2026.
   if (typeof track.popularity === "number") {
@@ -175,7 +175,15 @@ export async function generateTracks({
   const seedArtists = new Set(
     seeds.map((track) => normalizeName(primaryArtist(track)?.name ?? "")).filter(Boolean),
   );
-  const seedArtistNames = [...seedArtists].filter(Boolean);
+  const seedArtistNames: string[] = [];
+  const seenSeedArtists = new Set<string>();
+  for (const track of seeds) {
+    const name = primaryArtist(track)?.name?.trim() ?? "";
+    const key = normalizeName(name);
+    if (!key || seenSeedArtists.has(key)) continue;
+    seenSeedArtists.add(key);
+    seedArtistNames.push(name);
+  }
   const seedAlbums = new Set(seeds.map((track) => normalizeName(track.album.name)));
 
   const plans = planQueries(intent, seedArtistNames, limit);
@@ -256,7 +264,6 @@ export async function generateTracks({
     return true;
   };
 
-  const seedIds = new Set(seedTracks.map((track) => track.id));
   for (const track of seedTracks) {
     const existing = candidates.get(track.id);
     const item: Scored = {
@@ -277,30 +284,13 @@ export async function generateTracks({
     if (chosen.length >= limit) break;
   }
 
-  let candidateCount = candidates.size;
-
-  if (chosen.length < limit) {
-    try {
-      const extra = await source.search(fallbackQuery(intent), 100);
-      candidateCount += extra.length;
-      const extraScored: Scored[] = extra
-        .filter((track) => !seedIds.has(track.id) && isAllowed(track, intent))
-        .map((track) => ({
-          track,
-          groups: new Map<QueryPlan["group"], number>([["fallback", 0.6]]),
-          score: 0,
-        }))
-        .sort((a, b) => (b.track.popularity ?? 0) - (a.track.popularity ?? 0));
-      for (const item of extraScored) {
-        if (chosen.length >= limit) break;
-        addTrack(item, Number.POSITIVE_INFINITY);
-      }
-    } catch {
-      // Fallback is best-effort; a partial playlist is still returned.
-    }
-  }
-
   const tracks = interleave(chosen).map((item) => item.track).slice(0, limit);
+  const warnings: string[] = [];
+  if (chosen.length < limit) {
+    warnings.push(
+      `Only ${chosen.length} of ${limit} matching tracks were found; off-brief filler was not added.`,
+    );
+  }
 
   // Report the real observed maximum instead of the cap that happened to fill the list.
   const perArtist = new Map<string, number>();
@@ -315,9 +305,10 @@ export async function generateTracks({
     tracks,
     stats: {
       queries: plans.length,
-      candidates: candidateCount,
+      candidates: candidates.size,
       sourceTracks: seedTracks.length,
       artistCap,
+      warnings,
     },
   };
 }

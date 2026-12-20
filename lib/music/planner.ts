@@ -3,17 +3,11 @@ import { LEXICON } from "./lexicon";
 
 export type QueryPlan = {
   q: string;
-  group: "seed" | "genre" | "language" | "keyword" | "era" | "deep" | "fallback";
+  group: "seed" | "genre" | "keyword" | "era" | "fallback";
   weight: number;
 };
 
 const MAX_QUERIES = 18;
-
-function yearFilter(intent: Intent): string | null {
-  if (!intent.yearRange) return null;
-  const [start, end] = intent.yearRange;
-  return end - start <= 24 ? `year:${start}-${end}` : null;
-}
 
 /**
  * Spotify's `genre:` field matches track metadata instead of names, so the
@@ -27,74 +21,93 @@ const genreTag = (label: string) => {
 
 const genreQuery = (label: string) => `genre:"${genreTag(label)}"`;
 
+function decadeSlices([start, end]: [number, number]): [number, number][] {
+  const slices: [number, number][] = [];
+  for (let decade = Math.floor(start / 10) * 10; decade <= end; decade += 10) {
+    const sliceStart = Math.max(start, decade);
+    const sliceEnd = Math.min(end, decade + 9);
+    if (sliceStart <= sliceEnd) slices.push([sliceStart, sliceEnd]);
+  }
+  return slices;
+}
+
 /**
  * Spotify-search-shaped queries. Weights feed the scorer: a track found by a
  * seed-artist query is a stronger signal than one found by a loose keyword.
  *
- * Moods and occasions are deliberately not sent to search: Spotify has no mood
- * metadata left, so "coding" or "nostalgic" as a query only matches track
- * titles that happen to contain the word.
+ * Moods, occasions, languages and instrumental are deliberately not sent to
+ * search: Spotify has no metadata for them, so they only match track titles
+ * that happen to contain the word. Only field-filtered queries and explicit
+ * quoted phrases are issued.
  */
 export function planQueries(
   intent: Intent,
   seedArtists: readonly string[] = [],
-  targetTracks = 50,
+  _targetTracks = 50,
 ): QueryPlan[] {
   const plans: QueryPlan[] = [];
   const seen = new Set<string>();
-  const year = yearFilter(intent);
   const genres = intent.genres.slice(0, 3);
   const primary = genres[0];
+  const range = intent.yearRange;
+  const shortRange = range !== null && range[1] - range[0] <= 24;
+  const yearFilter = shortRange && range ? `year:${range[0]}-${range[1]}` : null;
 
-  const add = (q: string, group: QueryPlan["group"], weight: number) => {
+  const add = (q: string, group: QueryPlan["group"], weight: number): boolean => {
     const cleaned = q.replace(/\s+/g, " ").trim();
-    if (!cleaned) return;
+    if (!cleaned || plans.length >= MAX_QUERIES) return false;
     const key = cleaned.toLowerCase();
-    if (seen.has(key)) return;
+    if (seen.has(key)) return false;
     seen.add(key);
     plans.push({ q: cleaned, group, weight });
+    return true;
   };
 
-  for (const artist of seedArtists.slice(0, 3)) {
-    add(`artist:"${artist}"`, "seed", 1.3);
+  const seenArtists = new Set<string>();
+  for (const rawArtist of seedArtists) {
+    const artist = rawArtist.trim();
+    const key = artist.toLowerCase();
+    if (!artist || seenArtists.has(key) || seenArtists.size >= 6) continue;
+    seenArtists.add(key);
+    add(
+      yearFilter ? `artist:"${artist}" ${yearFilter}` : `artist:"${artist}"`,
+      "seed",
+      1.3,
+    );
   }
 
-  for (const genre of genres) {
-    const query = genreQuery(genre);
-    add(query, "genre", 1);
-    if (year) add(`${query} ${year}`, "genre", 1.05);
-    if (intent.instrumental) add(`${query} instrumental`, "genre", 1.1);
-  }
-
-  for (const language of intent.languages.slice(0, 2)) {
-    add(primary ? `${language} ${primary}` : `${language} songs`, "language", 0.9);
-  }
-
-  for (const keyword of intent.keywords.slice(0, 3)) {
-    add(primary ? `${keyword} ${primary}` : keyword, "keyword", 0.65);
-  }
-
-  // Spotify returns at most 100 hits per query, so large playlists need extra
-  // era slices of the same genre to build a candidate pool big enough.
-  if (targetTracks > 100) {
-    const currentYear = new Date().getFullYear();
-    for (const genre of genres.slice(0, 2)) {
-      const query = genreQuery(genre);
-      for (let offset = 0; offset < 4; offset++) {
-        const end = currentYear - offset * 10;
-        const start = end - 9;
-        add(`${query} year:${start}-${end}`, "era", 0.85);
+  if (!intent.yearRange) {
+    for (const genre of genres) add(genreQuery(genre), "genre", 1);
+  } else if (shortRange) {
+    for (const genre of genres) {
+      add(`${genreQuery(genre)} ${yearFilter}`, "genre", 1.05);
+    }
+  } else {
+    // Wide ranges are sliced into `year:` queries Spotify can actually use.
+    const reservedKeywords = Math.min(intent.keywords.length, 3);
+    let sliceBudget = Math.max(0, MAX_QUERIES - plans.length - reservedKeywords);
+    const slices = decadeSlices(intent.yearRange);
+    outer: for (const genre of genres) {
+      for (const [start, end] of slices) {
+        if (sliceBudget <= 0) break outer;
+        const added = add(
+          `${genreQuery(genre)} year:${start}-${end}`,
+          "era",
+          0.9,
+        );
+        if (added) sliceBudget--;
       }
     }
   }
 
-  if (year && plans.every((plan) => !plan.q.includes("year:"))) {
-    const decade = Math.floor((intent.yearRange?.[0] ?? 2000) / 10) * 10;
-    add(primary ? `${genreQuery(primary)} ${decade}s` : `${decade}s hits`, "era", 0.75);
-  }
-
-  if (intent.popularityTarget <= 45) {
-    add(primary ? `${genreQuery(primary)} tag:hipster` : "tag:hipster", "deep", 0.55);
+  for (const rawKeyword of intent.keywords.slice(0, 3)) {
+    const keyword = rawKeyword.replace(/"/g, "").replace(/\s+/g, " ").trim();
+    if (!keyword) continue;
+    add(
+      primary ? `"${keyword}" ${genreQuery(primary)}` : `"${keyword}"`,
+      "keyword",
+      0.7,
+    );
   }
 
   if (plans.length === 0) {
@@ -102,11 +115,5 @@ export function planQueries(
     add("indie mix", "fallback", 0.55);
   }
 
-  return plans.slice(0, MAX_QUERIES);
-}
-
-/** Last-resort broad query when the planned searches cannot fill the playlist. */
-export function fallbackQuery(intent: Intent): string {
-  const parts = [intent.genres[0], intent.keywords[0]].filter(Boolean);
-  return parts.length > 0 ? `${parts.join(" ")} hits` : "popular songs";
+  return plans;
 }

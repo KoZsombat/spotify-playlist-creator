@@ -23,12 +23,7 @@ async function cachedSearch(
   if (hit && hit.expires > Date.now()) return hit.tracks;
 
   const token = await getAppAccessToken();
-  let tracks = await searchTracks(token, query, { limit, market });
-  if (tracks.length === 0 && query.includes("genre:")) {
-    // Spotify has no tag for this genre; fall back to the plain phrase.
-    const text = query.replace(/genre:"([^"]*)"/g, "$1").replace(/\s+/g, " ").trim();
-    tracks = await searchTracks(token, text || "popular hits", { limit, market });
-  }
+  const tracks = await searchTracks(token, query, { limit, market });
 
   if (tracks.length > 0) {
     if (searchCache.size >= 200) {

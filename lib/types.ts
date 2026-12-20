@@ -65,6 +65,7 @@ export type GenerateStats = {
   candidates: number;
   sourceTracks: number;
   artistCap: number;
+  warnings: string[];
 };
 
 export type GenerateResult = {
