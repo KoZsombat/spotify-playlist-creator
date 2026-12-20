@@ -33,9 +33,18 @@ wall: not measured
 ## Decisions
 Tooling -> eslint 9.39.5 + @eslint/eslintrc 3.3.7 FlatCompat(next/core-web-vitals, next/typescript) + eslint-config-next 15.5.29 + prettier 3.10.3; no-img-element off with justification; oracle tests ignored by Prettier to preserve hashes; format baseline 39 files | worker Tooling report + parent rerun: format:check/lint/typecheck/test(47)/build all exit 0; oracle hashes unchanged | yes
 
+## Cost Task 3
+budget: standard
+panel: 0 (worker GateCI; orchestrator validation)
+tokens: not measured
+wall: not measured
+
+## Decisions
+Gates/CI -> scripts/doctor.ts (env names only, Postgres SELECT 1, tables user/session/app_playlist, hooks check, --ci), verify.sh (trust docs + stale links + format/lint/typecheck/test/build/program-check), executable .githooks/pre-commit + pre-push, GitHub Actions CI with Postgres 17 service, Bun 1.4.2, stub env, migrate->hooks:install->doctor --ci->verify.sh; package scripts doctor/verify/hooks:install; core.hooksPath set to .githooks | worker GateCI report + parent: bash -n OK, YAML parse OK, executable bits OK, bun run doctor exit 0 (all checks), hooksPath .githooks, prettier check OK; full verify joins after Task 4 | yes
+
 ## Resume
 branch: spec/agent-workplace
 baseline commit: cf8564d (main fast-forwarded from spec/playlist-match-redesign)
-last green: after Task 2: `bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build` -> all exit 0 (47 pass / 0 fail); oracle hashes unchanged
-next: Task 3 — doctor/verify/hooks/CI and Task 4 — 8 tests (parallel)
+last green: after Task 3 (focused): bash -n verify.sh/hooks OK; YAML parse OK; bun run doctor exit 0; core.hooksPath=.githooks; prettier check OK
+next: wait Task 4 tests, then full ACCEPT/verify and Task 5
 open: none

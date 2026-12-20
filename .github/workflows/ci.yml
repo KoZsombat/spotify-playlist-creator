@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: playlist
+          POSTGRES_PASSWORD: playlist
+          POSTGRES_DB: playlist_creator
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U playlist -d playlist_creator"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: ci-only-not-a-secret-0000000000000000000000000000000000000000000
+      SPOTIFY_CLIENT_ID: ci
+      SPOTIFY_CLIENT_SECRET: ci
+      DATABASE_URL: postgres://playlist:playlist@127.0.0.1:5432/playlist_creator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun run db:migrate
+      - run: bun run hooks:install
+      - run: bun run doctor -- --ci
+      - run: bash verify.sh
