@@ -1,6 +1,6 @@
 # Agent-trust workplace hardening
 
-Status: ready
+Status: done
 Tracker: none
 
 ## Change brief
@@ -64,7 +64,7 @@ The project has working code and 47 passing music-engine tests on `spec/playlist
 - [x] **Task 4 — Focused tests for pure seams and route wrappers** (owned: new test files `lib/http.test.ts`, `lib/spotify/market.test.ts`, `lib/spotify/dto.test.ts`, `lib/music/interpret.test.ts`, `app/api/generate/route.test.ts`, `app/api/health/route.test.ts`, `app/api/library/playlists/route.test.ts`, `app/api/playlists/route.test.ts`; minimal optional fetch seam in `lib/music/interpret.ts`/`lib/music/llm.ts`). Dependencies: Task 2.
   - Cover: parseJson/jsonError; market mapping + env fallback; DTO mapping edge cases; heuristic + LLM extraction/malformed/keyless fallback with fake fetch; generate route 400/auth-error/200 passing default `smart` and returning `match`+warnings; health shape; library/playlists routes auth failure, validation, upstream error mapping. Restore module mocks after each test; no network/DB in tests; behavior-first assertions only.
   - Acceptance: `bun test` exits 0 with all 8 new files present and 47 oracle tests unchanged/hashes identical; `bun run lint && bun run format:check && bun run typecheck` exit 0; `bun test` needs no network/Postgres.
-- [ ] **Task 5 — Fresh-clone verification, final cleanup and log** (owned: `docs/workplace-plan.md` removal, `docs/specs/agent-workplace.log.md`, any final doc corrections). Dependencies: Tasks 1–4.
+- [x] **Task 5 — Fresh-clone verification, final cleanup and log** (owned: `docs/workplace-plan.md` removal, `docs/specs/agent-workplace.log.md`, any final doc corrections). Dependencies: Tasks 1–4.
   - Ensure local Postgres is up (`bun run db:up` if needed). Run ACCEPT `bun run doctor && bash verify.sh`; clone branch to `/tmp/crate-fresh` (`git clone --branch spec/agent-workplace . /tmp/crate-fresh`), `bun install --frozen-lockfile`, write stub `.env` with random dummy secret + `DATABASE_URL=postgres://playlist:playlist@127.0.0.1:5433/playlist_creator`, run `bun run db:migrate`, `bun run hooks:install`, `bun run doctor`, `bash verify.sh`; fix any gap in place; remove `docs/workplace-plan.md`; record commands/exit codes + final `## Resume` in `docs/specs/agent-workplace.log.md`; set spec Status done.
   - Acceptance: ACCEPT exits 0; fresh-clone commands exit 0; `test ! -e docs/workplace-plan.md`; `git status --short` clean on `spec/agent-workplace`; no push/PR/merge commands run.
 

@@ -51,9 +51,28 @@ wall: not measured
 ## Decisions
 Tests -> 8 new offline test files (lib/http.test.ts, lib/spotify/market.test.ts, lib/spotify/dto.test.ts, lib/music/interpret.test.ts, app/api/generate/route.test.ts, app/api/health/route.test.ts, app/api/library/playlists/route.test.ts, app/api/playlists/route.test.ts); optional LlmDeps fetch/key/base/model seam in lib/music/interpret.ts + llm.ts with production defaults unchanged; http.test preloads modules before frozen engine.test mocks | worker Tests report + parent rerun: format:check/lint/typecheck exit 0, `bun test` 142 pass / 0 fail across 11 files; oracle hashes unchanged | yes
 
+## Cost Task 5
+budget: standard
+panel: 0 (orchestrator verification; final review pending in loop step 5)
+tokens: not measured
+wall: not measured
+
+## Decisions
+Fresh-clone verification -> cloned branch `spec/agent-workplace` to /tmp/crate-fresh; `bun install --frozen-lockfile` 362 packages; exported non-secret stub env (BETTER_AUTH_URL, random dummy BETTER_AUTH_SECRET, SPOTIFY_CLIENT_ID/SECRET=ci-stub, DATABASE_URL=local Postgres 5433; no file containing env values written); `bun run db:migrate` up to date; `bun run hooks:install`; `bun run doctor` all PASS; `bash verify.sh` exit 0 (142 pass / 0 fail, 11 files, build OK); clone `git status --short` clean | /tmp/crate-fresh run output | yes
+Workplace plan removed -> `git rm docs/workplace-plan.md`; docs now trust-doc set + docs/specs/README.md + active spec/log | git status + find docs | yes
+
+## Verify
+- ACCEPT: `bun run doctor && bash verify.sh` -> exit 0 (doctor all PASS; format:check/lint/typecheck pass; 142 tests pass / 0 fail across 11 files; next build OK; program-check exit 0; trust-doc + stale-link checks pass)
+- Oracle hashes unchanged: engine.test.ts f8205fa3ac07864ebe4f812692a9c12ddace65ea; similar.test.ts 0d0fd8128c663d8a8050d162bdf882336358a8dd; generate-service.test.ts 522a12af388fa99da0495413ad22e4fbb563c09a
+- `ruby -ryaml -e 'YAML.load_file(".github/workflows/ci.yml")'` -> exit 0; `bash -n verify.sh` + hooks -> exit 0
+- `git config --get core.hooksPath` -> `.githooks`
+- Fresh clone at `/tmp/crate-fresh` -> install/db:migrate/hooks:install/doctor/verify all exit 0, status clean
+- `docs/workplace-plan.md` removed; `sh scripts/program-check.sh` -> exit 0; docs files are the trust-doc set + specs/README + active spec/log
+- CI not executed on GitHub because branch is local (no push/PR/merge per user decision); workflow YAML parsed locally and mirrors the verified local command order.
+
 ## Resume
 branch: spec/agent-workplace
 baseline commit: cf8564d (main fast-forwarded from spec/playlist-match-redesign)
-last green: after Task 4: `bun run format:check && bun run lint && bun run typecheck && bun test` -> all exit 0 (142 pass / 0 fail, 11 files); oracle hashes unchanged
-next: Task 5 — full ACCEPT/verify, fresh-clone verification, remove workplace-plan, final log/status
-open: none
+last green: `bun run doctor && bash verify.sh` -> exit 0 (142 tests, 11 files; build OK; program/doc checks OK); fresh clone verify exit 0
+next: local work complete on spec/agent-workplace — no push, PR or merge (user choice); when asked to ship, run review, then push/open PR; strip active spec/log on merge cleanup
+open: none; CI workflow has not run on GitHub yet
