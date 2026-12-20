@@ -118,6 +118,11 @@ describe("interpretHeuristic", () => {
     expect(intent.genres).not.toContain("pop");
   });
 
+  test("parses open-ended years like 2015+", () => {
+    expect(intentFrom("hip hop, 2015+ only").yearRange).toEqual([2015, 2026]);
+    expect(intentFrom("indie since 2018").yearRange).toEqual([2018, 2026]);
+  });
+
   test("pulls named artists out of the text", () => {
     const intent = intentFrom("something similar to Tame Impala and Fred again, mellow");
     expect(intent.includeArtists.map((a) => a.toLowerCase())).toEqual(
@@ -650,6 +655,35 @@ describe("smart match related artists", () => {
   test("related artists are not queried when none are provided", () => {
     const plans = planQueries(intentFrom("synthwave"));
     expect(plans.some((plan) => plan.group === "related")).toBe(false);
+  });
+
+  test("artist field queries drop fuzzy Spotify matches by other artists", async () => {
+    const wrongArtist = makeTrack({
+      id: "lush-lotus",
+      artistId: "lotus-id",
+      artistName: "Lush Lotus",
+      name: "New Chapter",
+    });
+    const rightArtist = makeTrack({
+      id: "real-lush",
+      artistId: "lush-id",
+      artistName: "Lush",
+      name: "Sweetness and Light",
+    });
+    const source: TrackSource = {
+      async search(query, limit) {
+        if (query === 'artist:"Lush"') return [wrongArtist, rightArtist].slice(0, limit);
+        return [];
+      },
+    };
+
+    const result = await generateTracks({
+      intent: intentFrom("dreamy shoegaze"),
+      source,
+      relatedArtists: ["Lush"],
+      limit: 10,
+    });
+    expect(result.tracks.map((track) => track.id)).toEqual(["real-lush"]);
   });
 });
 

@@ -198,7 +198,14 @@ export async function generateTracks({
 
   const candidates = new Map<string, Candidate>();
   for (const { plan, tracks } of responses) {
-    tracks.forEach((track, index) => {
+    // Spotify's `artist:` filter is fuzzy ("Lush" returns "Lush Lotus").
+    const expectedArtist = plan.artist ? normalizeName(plan.artist) : null;
+    const matchedTracks = expectedArtist
+      ? tracks.filter((track) =>
+          track.artists.some((artist) => normalizeName(artist.name) === expectedArtist),
+        )
+      : tracks;
+    matchedTracks.forEach((track, index) => {
       if (!track?.id) return;
       const existing = candidates.get(track.id);
       if (existing) {

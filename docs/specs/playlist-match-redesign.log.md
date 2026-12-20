@@ -82,8 +82,16 @@ Evidence -> production build screenshots at 1440x900 and 390x844 (landing, dashb
 - Playwright prod flows (20 states) -> overflow 0, unnamed controls 0, h1=1, console errors 0; smart payload true then false; publish payload includes 3 trackIds + intent; zero-result probe shows recovery actions + disabled publish
 - Unverified gaps: live Spotify library/editor populated state and real LLM/Deezer network calls (tests use injected fakes; synthetic session has no linked Spotify account; Deezer contract not called live); TrackPlayer live embed playback not exercised in browser.
 
+## Live proof (user asked for proof)
+- Ran real Spotify client-credentials generation (no user auth) with the deployed env via `bun -e`: `spotifyConfigured=true`, `llmKeyPresent=false`.
+- Scenario 1 "80s rock and pop for a night drive": queries `genre:"rock" year:1980-1989`, `genre:"pop" year:1980-1989`; 165 candidates; 20 tracks, all release years 1980-1989 (a-ha, Tears For Fears, Guns N' Roses, TOTO, The Cure...).
+- Scenario 2 seeds (Slowdive "Alison", Beach House "Space Song") + "dreamy shoegaze and slow indie for reading in the rain": Smart match source=deezer with 9 related artists; 10 queries; 372 candidates; 20 tracks, 16/20 by exact seed/related artists (Slowdive, Cocteau Twins, Mazzy Star, Beach House, The Radio Dept., my bloody valentine, Tamaryn, Current Joys) and no fuzzy bogus artists.
+- Live run exposed and fixed two defects before recording proof: Spotify's `artist:` filter is fuzzy (`artist:"Lush"` returned Lush Lotus / Lush Waves Creators / Low White Noise Mode) -> QueryPlan.artist + generator drops non-exact artist matches (test added); year parser treated "2015+" as 2014-2016 -> open-ended range [2015, 2026] (test added).
+- Scenario 3 "synthwave, 80s only": Spotify returns 0 for `genre:"synthwave" year:1980-1989`; engine returns 0 tracks with "Only 0 of 20 matching tracks were found; off-brief filler was not added." (honest strict behavior, no filler).
+- Raw output saved at `docs/evidence/playlist-match-redesign/live-generation.txt`. Remaining quality note: Spotify's `genre:` field results are noisy (Scenario 2's 4 non-anchor tracks came from genre queries: Nirvana, The Marías, Witherspoon); Smart match anchors dominate 16/20. Live LLM path still unverified because no LLM_API_KEY is configured; Deezer fallback proved live.
+
 ## Resume
 branch: spec/playlist-match-redesign
-last green: `bun test && bun run typecheck && bun run build` -> exit 0 (45 tests, 3 files; prod build OK); plan_check OK; design_lint 20 files 0/0; check.mjs 1440/390 ok; Playwright 20 states 0 overflow/unnamed/errors
-next: user chose to keep everything local — branch spec/playlist-match-redesign is committed and clean, not pushed and no PR opened; when asked to ship, push branch and open PR with docs/evidence table; human review of Spotify auth/scopes + live LLM/Deezer/Spotify paths before merge
+last green: `bun test && bun run typecheck && bun run build` -> exit 0 (47 tests, 3 files; prod build OK); plan_check OK; design_lint 20 files 0/0; check.mjs 1440/390 ok; Playwright 20 states 0 overflow/unnamed/errors; live Spotify generation saved
+next: user chose to keep everything local — branch spec/playlist-match-redesign committed, not pushed and no PR opened; when asked to ship, push branch and open PR with docs/evidence table; human review of Spotify auth/scopes + live LLM/Spotify paths before merge
 open: none

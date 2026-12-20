@@ -144,10 +144,13 @@ function yearRangeFrom(text: string): [number, number] | null {
 
   const before = /\b(?:before|pre|pre-|prior to|until)\s+((?:19|20)\d{2})\b/.exec(text);
   const after = /\b(?:after|since|post|post-|from)\s+((?:19|20)\d{2})\b/.exec(text);
+  const openEnded =
+    /\b((?:19|20)\d{2})(?:\s*\+|\s+(?:onwards?|and later|or later|and up)\b)/.exec(text);
   const single = /\b(?:in|from|of|released in)?\s*((?:19|20)\d{2})\b/.exec(text);
 
   if (before?.[1]) ranges.push([1950, Number(before[1]) - 1]);
   else if (after?.[1]) ranges.push([Number(after[1]), 2026]);
+  else if (openEnded?.[1]) ranges.push([Number(openEnded[1]), 2026]);
   else if (single?.[1]) {
     const year = Number(single[1]);
     ranges.push([year - 1, year + 1]);

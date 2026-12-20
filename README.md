@@ -34,7 +34,8 @@ calls endpoints that are still available. Generation is search-driven:
    per page and 100 per query, so the client paginates with `offset`), scored on query-group
    agreement, seed/related-artist affinity and search rank. Track titles and artist names are
    never scored against the brief's words, and an empty `genre:` search is not retried as plain
-   text.
+   text. `artist:` results are re-checked for an exact artist-name match because Spotify's
+   artist field is fuzzy (`artist:"Lush"` also returns "Lush Lotus").
 5. **Select** — duplicates, local files, out-of-era tracks (release year is strictly filtered when
    the brief names a decade or range), explicit tracks (when clean was requested) and vetoed
    words are filtered from titles, albums and artist names. Two tracks per artist by default,

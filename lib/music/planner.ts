@@ -5,6 +5,8 @@ export type QueryPlan = {
   q: string;
   group: "seed" | "related" | "genre" | "keyword" | "era" | "fallback";
   weight: number;
+  /** Exact artist expected from an `artist:` field query; results are validated against it. */
+  artist?: string;
 };
 
 const MAX_QUERIES = 18;
@@ -67,13 +69,18 @@ export function planQueries(
   const shortRange = range !== null && range[1] - range[0] <= 24;
   const yearFilter = shortRange && range ? `year:${range[0]}-${range[1]}` : null;
 
-  const add = (q: string, group: QueryPlan["group"], weight: number): boolean => {
+  const add = (
+    q: string,
+    group: QueryPlan["group"],
+    weight: number,
+    artist?: string,
+  ): boolean => {
     const cleaned = q.replace(/\s+/g, " ").trim();
     if (!cleaned || plans.length >= MAX_QUERIES) return false;
     const key = cleaned.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
-    plans.push({ q: cleaned, group, weight });
+    plans.push({ q: cleaned, group, weight, ...(artist ? { artist } : {}) });
     return true;
   };
 
@@ -90,7 +97,7 @@ export function planQueries(
     if (!key) continue;
     seedKeys.add(key);
     if (seedKeys.size > MAX_SEED_ARTIST_QUERIES) continue;
-    add(artistQuery(artist), "seed", 1.3);
+    add(artistQuery(artist), "seed", 1.3, artist);
   }
 
   let relatedCount = 0;
@@ -100,7 +107,7 @@ export function planQueries(
     if (!artist || seedKeys.has(key) || relatedCount >= MAX_RELATED_ARTIST_QUERIES) {
       continue;
     }
-    if (!add(artistQuery(artist), "related", 1.2)) continue;
+    if (!add(artistQuery(artist), "related", 1.2, artist)) continue;
     seedKeys.add(key);
     relatedCount++;
   }
