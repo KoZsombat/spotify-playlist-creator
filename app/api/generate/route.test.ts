@@ -336,7 +336,13 @@ describe("POST /api/generate", () => {
   });
 
   test("passes LLM interpretation engine through and fetches seed tracks with the token", async () => {
-    interpretMock.mockImplementation(async () => ({ intent: INTENT, engine: "llm" }));
+    interpretMock.mockImplementation(async () => ({
+      intent: {
+        ...INTENT,
+        evidence: [{ label: "Neon Artist", kind: "seed", source: "picks" as const }],
+      },
+      engine: "llm",
+    }));
     getTracksMock.mockImplementation(async (token: string, ids: readonly string[]) => {
       void token;
       return ids.map((id) => makeTrack({ id, uri: `spotify:track:${id}`, name: `Seed ${id}` }));
@@ -349,6 +355,7 @@ describe("POST /api/generate", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as GenerateResult;
     expect(body.engine).toBe("llm");
+    expect(body.intent.evidence).toEqual([{ label: "Neon Artist", kind: "seed", source: "picks" }]);
     expect(getTracksMock).toHaveBeenCalledWith("user-token", [SEED_ID]);
     const interpretCall = interpretMock.mock.calls[0];
     expect(interpretCall?.[0]).toBe("rainy synthwave");

@@ -57,7 +57,7 @@ describe("localPickTags", () => {
     expect(tags.occasions).toContain("study");
   });
 
-  test("caps picked artist tags at eight distinct primary artists", () => {
+  test("keeps every distinct picked primary artist", () => {
     const seeds = Array.from({ length: 9 }, (_, index) =>
       makeTrack(`seed-${index}`, {
         artists: [{ id: `artist-${index}`, name: `Artist ${index}` }],
@@ -73,6 +73,7 @@ describe("localPickTags", () => {
       "Artist 5",
       "Artist 6",
       "Artist 7",
+      "Artist 8",
     ]);
   });
 

@@ -211,7 +211,7 @@ export function CreateWizard() {
   const firstStepRender = useRef(true);
 
   const [result, setResult] = useState<GenerateResult | null>(null);
-  const [analysis, setAnalysis] = useState<InterpretResult | null>(null);
+  const [analysis, setAnalysis] = useState<{ key: string; data: InterpretResult } | null>(null);
   const [analysisStatus, setAnalysisStatus] = useState<"idle" | "loading" | "failed">("idle");
   const [tracks, setTracks] = useState<TrackDTO[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -227,40 +227,37 @@ export function CreateWizard() {
     return intent;
   }, [brief]);
 
-  const reviewIntent = analysis?.intent ?? preview;
+  const reviewBrief = brief.trim();
+  const seedIds = useMemo(() => seeds.map((seed) => seed.id), [seeds]);
+  const analysisKey = `${reviewBrief}\n${seedIds.join(",")}`;
+  const reviewIntent = analysis?.key === analysisKey ? analysis.data.intent : preview;
   const shownIntent = result?.intent ?? reviewIntent;
-  const seedIdsKey = seeds.map((seed) => seed.id).join(",");
 
   useEffect(() => {
     if (step !== 3 || result) {
       setAnalysisStatus("idle");
       return;
     }
-    const description = brief.trim();
-    if (description.length < 3) return;
+    if (reviewBrief.length < 3) return;
     let cancelled = false;
     setAnalysisStatus("loading");
     api<InterpretResult>("/api/interpret", {
       method: "POST",
-      body: JSON.stringify({
-        description,
-        seedIds: seeds.map((seed) => seed.id),
-      }),
+      body: JSON.stringify({ description: reviewBrief, seedIds }),
     })
       .then((data) => {
         if (cancelled) return;
-        setAnalysis(data);
+        setAnalysis({ key: analysisKey, data });
         setAnalysisStatus("idle");
       })
       .catch(() => {
         if (cancelled) return;
-        setAnalysis(null);
         setAnalysisStatus("failed");
       });
     return () => {
       cancelled = true;
     };
-  }, [step, brief, seeds, seedIdsKey, result]);
+  }, [step, reviewBrief, seedIds, analysisKey, result]);
 
   useEffect(() => {
     if (firstStepRender.current) {
@@ -841,20 +838,16 @@ export function CreateWizard() {
                   <div className="rounded-panel bg-surface-2 p-4">
                     <IntentChips intent={reviewIntent} />
                     {analysisStatus === "loading" ? (
-                      <p
-                        role="status"
-                        aria-live="polite"
-                        className="mt-3 flex items-center gap-2 text-xs text-muted"
-                      >
-                        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                      <p role="status" aria-live="polite" className="mt-3 text-xs text-muted">
                         {seeds.length > 0
                           ? "Reading your picks for extra tags…"
                           : "Reading the brief…"}
                       </p>
                     ) : analysisStatus === "failed" ? (
                       <p role="status" className="mt-3 text-xs leading-relaxed text-muted">
-                        Could not analyze your picks for extra tags. Your picks still guide the
-                        search.
+                        {seeds.length > 0
+                          ? "Could not analyze your picks for extra tags. Your picks still guide the search."
+                          : "Could not refine the brief tags. Generate still uses the local parser."}
                       </p>
                     ) : null}
                   </div>

@@ -3,8 +3,6 @@ import type { Intent } from "../types";
 import { interpretHeuristic, summarizeIntent } from "./intent";
 import { uniquePrimaryArtistNames } from "./text";
 
-const MAX_PICK_ARTIST_TAGS = 8;
-
 export type PickTagSet = {
   artists: string[];
   genres: string[];
@@ -37,7 +35,7 @@ export function localPickTags(seeds: readonly SpotifyTrack[]): PickTagSet {
     return { artists: [], genres: [], moods: [], occasions: [], keywords: [] };
   }
 
-  const artists = uniquePrimaryArtistNames(seeds, MAX_PICK_ARTIST_TAGS);
+  const artists = uniquePrimaryArtistNames(seeds);
   const text = seeds
     .map((track) =>
       [track.name, track.album.name, ...track.artists.map((artist) => artist.name)].join(" "),
