@@ -81,8 +81,14 @@ const getTracksMock = mock(
   },
 );
 const interpretMock = mock(
-  async (description: string): Promise<{ intent: Intent; engine: "llm" | "heuristic" }> => {
+  async (
+    description: string,
+    _deps?: unknown,
+    _seeds?: readonly SpotifyTrack[],
+  ): Promise<{ intent: Intent; engine: "llm" | "heuristic" }> => {
     void description;
+    void _deps;
+    void _seeds;
     return { intent: INTENT, engine: "heuristic" };
   },
 );
@@ -330,7 +336,13 @@ describe("POST /api/generate", () => {
   });
 
   test("passes LLM interpretation engine through and fetches seed tracks with the token", async () => {
-    interpretMock.mockImplementation(async () => ({ intent: INTENT, engine: "llm" }));
+    interpretMock.mockImplementation(async () => ({
+      intent: {
+        ...INTENT,
+        evidence: [{ label: "Neon Artist", kind: "seed", source: "picks" as const }],
+      },
+      engine: "llm",
+    }));
     getTracksMock.mockImplementation(async (token: string, ids: readonly string[]) => {
       void token;
       return ids.map((id) => makeTrack({ id, uri: `spotify:track:${id}`, name: `Seed ${id}` }));
@@ -343,7 +355,11 @@ describe("POST /api/generate", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as GenerateResult;
     expect(body.engine).toBe("llm");
+    expect(body.intent.evidence).toEqual([{ label: "Neon Artist", kind: "seed", source: "picks" }]);
     expect(getTracksMock).toHaveBeenCalledWith("user-token", [SEED_ID]);
+    const interpretCall = interpretMock.mock.calls[0];
+    expect(interpretCall?.[0]).toBe("rainy synthwave");
+    expect(interpretCall?.[2]?.map((track) => track.id)).toEqual([SEED_ID]);
     const resolveCall = resolveMatchMock.mock.calls[0];
     expect(resolveCall?.[1].seeds.map((track) => track.id)).toEqual([SEED_ID]);
     const generateOptions = generateTracksMock.mock.calls[0]?.[0];

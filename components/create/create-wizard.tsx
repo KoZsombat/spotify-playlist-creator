@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TrackRow } from "@/components/track-row";
 import { api } from "@/lib/client-utils";
 import { interpretHeuristic, summarizeIntent } from "@/lib/music/intent";
-import type { GenerateResult, PlaylistSummaryDTO, TrackDTO } from "@/lib/types";
+import type { GenerateResult, InterpretResult, PlaylistSummaryDTO, TrackDTO } from "@/lib/types";
 import { IntentChips } from "./intent-chips";
 import { SeedPicker } from "./seed-picker";
 
@@ -211,6 +211,8 @@ export function CreateWizard() {
   const firstStepRender = useRef(true);
 
   const [result, setResult] = useState<GenerateResult | null>(null);
+  const [analysis, setAnalysis] = useState<{ key: string; data: InterpretResult } | null>(null);
+  const [analysisStatus, setAnalysisStatus] = useState<"idle" | "loading" | "failed">("idle");
   const [tracks, setTracks] = useState<TrackDTO[]>([]);
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -225,7 +227,37 @@ export function CreateWizard() {
     return intent;
   }, [brief]);
 
-  const shownIntent = result?.intent ?? preview;
+  const reviewBrief = brief.trim();
+  const seedIds = useMemo(() => seeds.map((seed) => seed.id), [seeds]);
+  const analysisKey = `${reviewBrief}\n${seedIds.join(",")}`;
+  const reviewIntent = analysis?.key === analysisKey ? analysis.data.intent : preview;
+  const shownIntent = result?.intent ?? reviewIntent;
+
+  useEffect(() => {
+    if (step !== 3 || result) {
+      setAnalysisStatus("idle");
+      return;
+    }
+    if (reviewBrief.length < 3) return;
+    let cancelled = false;
+    setAnalysisStatus("loading");
+    api<InterpretResult>("/api/interpret", {
+      method: "POST",
+      body: JSON.stringify({ description: reviewBrief, seedIds }),
+    })
+      .then((data) => {
+        if (cancelled) return;
+        setAnalysis({ key: analysisKey, data });
+        setAnalysisStatus("idle");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAnalysisStatus("failed");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, reviewBrief, seedIds, analysisKey, result]);
 
   useEffect(() => {
     if (firstStepRender.current) {
@@ -804,7 +836,20 @@ export function CreateWizard() {
                   </div>
 
                   <div className="rounded-panel bg-surface-2 p-4">
-                    <IntentChips intent={preview} />
+                    <IntentChips intent={reviewIntent} />
+                    {analysisStatus === "loading" ? (
+                      <p role="status" aria-live="polite" className="mt-3 text-xs text-muted">
+                        {seeds.length > 0
+                          ? "Reading your picks for extra tags…"
+                          : "Reading the brief…"}
+                      </p>
+                    ) : analysisStatus === "failed" ? (
+                      <p role="status" className="mt-3 text-xs leading-relaxed text-muted">
+                        {seeds.length > 0
+                          ? "Could not analyze your picks for extra tags. Your picks still guide the search."
+                          : "Could not refine the brief tags. Generate still uses the local parser."}
+                      </p>
+                    ) : null}
                   </div>
 
                   {seeds.length > 0 ? (
@@ -912,7 +957,11 @@ export function CreateWizard() {
                   ) : null}
 
                   <div className="rounded-panel bg-surface-2 p-4">
-                    <p className="text-xs font-medium text-muted">How the brief was read</p>
+                    <p className="text-xs font-medium text-muted">
+                      {shownIntent.evidence.some((item) => item.source === "picks")
+                        ? "How the brief and picks were read"
+                        : "How the brief was read"}
+                    </p>
                     <p className="mt-1 text-sm leading-relaxed text-fg">{shownIntent.summary}</p>
                   </div>
 

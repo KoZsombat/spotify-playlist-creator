@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { getTracks, searchTracks } from "./client";
+import { getTracks, searchTracks, unfollowPlaylist } from "./client";
 
 const realFetch = globalThis.fetch;
 
@@ -68,5 +68,23 @@ describe("Spotify track cache", () => {
 
     expect(calls).toBe(2);
     expect(seeds.map((item) => item.id)).toEqual([id]);
+  });
+
+  test("unfollowPlaylist accepts a 200 response with an empty body", async () => {
+    const id = "B".repeat(22);
+    const calls: { url: string; method?: string }[] = [];
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), method: init?.method });
+      return new Response(null, { status: 200 });
+    }) as unknown as typeof fetch;
+
+    await expect(unfollowPlaylist("token", id)).resolves.toBeUndefined();
+    expect(calls).toEqual([
+      {
+        url: `https://api.spotify.com/v1/me/library?uris=spotify%3Aplaylist%3A${id}`,
+        method: "DELETE",
+      },
+    ]);
   });
 });

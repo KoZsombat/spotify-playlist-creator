@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
     const result = await runGenerate(body, {
       fetchTracks: (ids) => getTracks(token, ids),
-      interpret: interpretDescription,
+      interpret: (description, seeds) => interpretDescription(description, {}, seeds),
       resolveMatch: (smart, input) => resolveMatch(smart, input),
       sourceFor: (intent) => spotifyTrackSource(marketForIntent(intent)),
       generate: generateTracks,

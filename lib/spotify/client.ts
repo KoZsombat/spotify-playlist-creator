@@ -132,7 +132,8 @@ async function spotifyFetch<T>(
     }
 
     if (response.status === 204) return undefined as T;
-    return (await response.json()) as T;
+    const text = await response.text();
+    return text.trim() ? (JSON.parse(text) as T) : (undefined as T);
   }
 
   throw new SpotifyError(429, "Spotify is rate limiting. Try again in a moment.");

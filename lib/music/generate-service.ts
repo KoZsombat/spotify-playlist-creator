@@ -17,7 +17,10 @@ export type GenerateRequest = z.infer<typeof generateRequestSchema>;
 
 export type GenerateServiceDeps = {
   fetchTracks: (ids: readonly string[]) => Promise<SpotifyTrack[]>;
-  interpret: (description: string) => Promise<{
+  interpret: (
+    description: string,
+    seeds: readonly SpotifyTrack[],
+  ) => Promise<{
     intent: Intent;
     engine: "llm" | "heuristic";
   }>;
@@ -36,7 +39,7 @@ export async function runGenerate(
   deps: GenerateServiceDeps,
 ): Promise<GenerateResult> {
   const seeds = body.seedIds.length > 0 ? await deps.fetchTracks(body.seedIds) : [];
-  const interpreted = await deps.interpret(body.description);
+  const interpreted = await deps.interpret(body.description, seeds);
   const match = await deps.resolveMatch(body.smart, {
     description: body.description,
     intent: interpreted.intent,

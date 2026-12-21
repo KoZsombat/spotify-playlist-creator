@@ -51,7 +51,7 @@ export type Intent = {
   instrumental: boolean;
   explicitAllowed: boolean;
   maxPerArtist: number;
-  evidence: { label: string; kind: string }[];
+  evidence: { label: string; kind: string; source?: "brief" | "picks" }[];
   summary: string;
 };
 
