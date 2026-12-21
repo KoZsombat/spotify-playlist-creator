@@ -198,8 +198,8 @@ export function PlaylistEditor({ playlist }: { playlist: PlaylistDetailDTO }) {
         ) : null}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-        <section className="space-y-4 rounded-panel bg-surface p-5">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+        <section className="min-w-0 space-y-4 rounded-panel bg-surface p-5">
           <h2 className="text-sm font-semibold">Details</h2>
 
           <label className="block">
@@ -225,7 +225,7 @@ export function PlaylistEditor({ playlist }: { playlist: PlaylistDetailDTO }) {
             </span>
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="label">Visibility</span>
               <select
@@ -253,7 +253,7 @@ export function PlaylistEditor({ playlist }: { playlist: PlaylistDetailDTO }) {
 
           <button
             type="button"
-            className="btn-primary w-full"
+            className="btn-primary w-full whitespace-nowrap"
             disabled={!dirty || saving}
             onClick={save}
           >
@@ -262,7 +262,7 @@ export function PlaylistEditor({ playlist }: { playlist: PlaylistDetailDTO }) {
           </button>
         </section>
 
-        <section className="rounded-panel bg-surface p-5">
+        <section className="min-w-0 rounded-panel bg-surface p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Tracks</h2>
             <span className="text-xs text-muted">{tracks.length} shown</span>
@@ -289,6 +289,7 @@ export function PlaylistEditor({ playlist }: { playlist: PlaylistDetailDTO }) {
                   key={`${item.track.id}-${index}`}
                   track={item.track}
                   index={index + 1}
+                  showAlbum={false}
                   action={
                     <button
                       type="button"
