@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import type { SpotifyTrack } from "../spotify/types";
 import type { Intent } from "../types";
 import { interpretHeuristic, summarizeIntent } from "./intent";
 import { interpretDescription } from "./interpret";
@@ -277,4 +278,89 @@ describe("interpretDescription LLM path", () => {
       expect(calls).toHaveLength(1);
     });
   }
+});
+
+describe("interpretDescription with picked tracks", () => {
+  const seed: SpotifyTrack = {
+    id: "A".repeat(22),
+    name: "Midnight Drive",
+    uri: `spotify:track:${"A".repeat(22)}`,
+    duration_ms: 180_000,
+    explicit: false,
+    artists: [{ id: "artist-1", name: "Neon Artist" }],
+    album: { id: "album-1", name: "Midnight", images: [] },
+  };
+
+  test("sends pick metadata to the LLM and maps pick tags with pick evidence", async () => {
+    const content = JSON.stringify({
+      genres: [],
+      moods: [],
+      occasions: [],
+      languages: [],
+      keywords: [],
+      excludeKeywords: [],
+      excludeGenres: [],
+      includeArtists: [],
+      excludeArtists: [],
+      pickGenres: ["darkwave"],
+      pickMoods: ["dreamy"],
+      pickOccasions: ["night drive"],
+      pickKeywords: ["neon"],
+    });
+    const { fetchImpl, calls } = recordingFetch(() => llmResponse(content));
+
+    const result = await interpretDescription(
+      "rainy synthwave for a night drive",
+      { fetchImpl, llmKey: "test-key" },
+      [seed],
+    );
+
+    expect(result.engine).toBe("llm");
+    expect(result.intent.genres).toContain("darkwave");
+    expect(result.intent.moods).toContain("dreamy");
+    expect(result.intent.occasions).toContain("night drive");
+    expect(result.intent.keywords).toContain("neon");
+    expect(result.intent.evidence).toContainEqual({
+      label: "darkwave",
+      kind: "genre",
+      source: "picks",
+    });
+    expect(result.intent.evidence).toContainEqual({
+      label: "neon",
+      kind: "keyword",
+      source: "picks",
+    });
+
+    expect(calls).toHaveLength(1);
+    const body = JSON.parse(String(calls[0]?.init?.body)) as {
+      messages: { role: string; content: string }[];
+    };
+    const prompt = body.messages.map((message) => message.content).join("\n");
+    expect(prompt).toContain("Midnight Drive");
+    expect(prompt).toContain("Neon Artist");
+    expect(prompt).toContain("pickGenres");
+  });
+
+  test("keeps local pick tags when the LLM call fails", async () => {
+    const localSeed = {
+      ...seed,
+      name: "Chill Lo-fi Beats",
+      album: { id: "album-1", name: "Study Rainy", images: [] },
+    };
+    const { fetchImpl } = recordingFetch(() => new Response("nope", { status: 500 }));
+
+    const result = await interpretDescription(
+      "late night coding",
+      { fetchImpl, llmKey: "test-key" },
+      [localSeed],
+    );
+
+    expect(result.engine).toBe("heuristic");
+    expect(result.intent.genres).toContain("lo-fi");
+    expect(result.intent.evidence).toContainEqual({
+      label: "Neon Artist",
+      kind: "seed",
+      source: "picks",
+    });
+  });
 });

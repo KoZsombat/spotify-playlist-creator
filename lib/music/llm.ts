@@ -1,6 +1,8 @@
 import { z } from "zod";
+import type { SpotifyTrack } from "../spotify/types";
 import type { Intent } from "../types";
 import { summarizeIntent } from "./intent";
+import { applyPickTags } from "./pick-tags";
 
 const llmIntentSchema = z.object({
   genres: z.array(z.string().min(1).max(40)).max(12).default([]),
@@ -20,6 +22,10 @@ const llmIntentSchema = z.object({
     .optional(),
   instrumental: z.boolean().optional(),
   explicitAllowed: z.boolean().optional(),
+  pickGenres: z.array(z.string().min(1).max(40)).max(12).default([]),
+  pickMoods: z.array(z.string().min(1).max(40)).max(12).default([]),
+  pickOccasions: z.array(z.string().min(1).max(40)).max(8).default([]),
+  pickKeywords: z.array(z.string().min(1).max(40)).max(10).default([]),
 });
 
 export type LlmIntent = z.infer<typeof llmIntentSchema>;
@@ -55,10 +61,15 @@ Reply with a single JSON object, no markdown, no commentary. Shape:
   "popularityTarget": number, // 0 = obscure deep cuts, 100 = global hits
   "yearRange": [number, number] | null,
   "instrumental": boolean,
-  "explicitAllowed": boolean
+  "explicitAllowed": boolean,
+  "pickGenres": string[],    // genres implied by the picked tracks
+  "pickMoods": string[],     // moods/atmospheres implied by the picked tracks
+  "pickOccasions": string[], // activities implied by the picked tracks
+  "pickKeywords": string[]   // concrete descriptive terms from picked tracks worth searching
 }
 Rules: never invent artist names. Keep genre tags Spotify-searchable (plain words, no slashes).
-If the text is vague, infer sensible defaults instead of leaving arrays empty.`;
+If the text is vague, infer sensible defaults instead of leaving arrays empty.
+Picked tracks are real listener selections: derive pick* tags from their titles, artists and albums. Seed artists are already searched as artist fields, so do not return them as pickKeywords.`;
 
 function union(first: string[], second: string[]): string[] {
   const seen = new Set(first.map((value) => value.toLowerCase()));
@@ -86,6 +97,7 @@ export async function interpretWithLLM(
   description: string,
   fallback: Intent,
   deps: LlmDeps = {},
+  seeds: readonly SpotifyTrack[] = [],
 ): Promise<Intent | null> {
   const key = resolveLlmKey(deps);
   if (!key) return null;
@@ -99,6 +111,30 @@ export async function interpretWithLLM(
   const fetchImpl = deps.fetchImpl ?? fetch;
 
   try {
+    const pickLines = seeds
+      .slice(0, 40)
+      .map((track) => {
+        const artist = track.artists.map((entry) => entry.name).join(", ") || "unknown artist";
+        return `- "${track.name}" by ${artist} (${track.album.name})`;
+      })
+      .join("\n");
+    const userContent = [
+      `Description: ${description}`,
+      `Local parser baseline (correct it if wrong, keep what is right): ${JSON.stringify({
+        genres: fallback.genres,
+        moods: fallback.moods,
+        occasions: fallback.occasions,
+        yearRange: fallback.yearRange,
+        includeArtists: fallback.includeArtists,
+      })}`,
+      ...(seeds.length > 0
+        ? [
+            `Picked tracks (up to 40 shown; use only for pick* tags):\n${pickLines}`,
+            "Return pick* tags that fit the picked tracks. Picked artists are already searched as seed artists.",
+          ]
+        : []),
+    ].join("\n\n");
+
     const response = await fetchImpl(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
@@ -110,19 +146,7 @@ export async function interpretWithLLM(
         temperature: 0.2,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: [
-              `Description: ${description}`,
-              `Local parser baseline (correct it if wrong, keep what is right): ${JSON.stringify({
-                genres: fallback.genres,
-                moods: fallback.moods,
-                occasions: fallback.occasions,
-                yearRange: fallback.yearRange,
-                includeArtists: fallback.includeArtists,
-              })}`,
-            ].join("\n\n"),
-          },
+          { role: "user", content: userContent },
         ],
       }),
       signal: AbortSignal.timeout(15_000),
@@ -168,8 +192,14 @@ export async function interpretWithLLM(
     ].filter((item) => !known.has(item.label.toLowerCase()));
 
     intent.evidence = [...fallback.evidence, ...additions];
-    intent.summary = summarizeIntent(intent);
-    return intent;
+    const refined = applyPickTags(intent, {
+      genres: llm.pickGenres,
+      moods: llm.pickMoods,
+      occasions: llm.pickOccasions,
+      keywords: llm.pickKeywords,
+    });
+    refined.summary = summarizeIntent(refined);
+    return refined;
   } catch {
     return null;
   }
