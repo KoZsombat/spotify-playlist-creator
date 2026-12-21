@@ -838,7 +838,12 @@ export function CreateWizard() {
                   <div className="rounded-panel bg-surface-2 p-4">
                     <IntentChips intent={reviewIntent} />
                     {analysisStatus === "loading" ? (
-                      <p role="status" aria-live="polite" className="mt-3 text-xs text-muted">
+                      <p
+                        role="status"
+                        aria-live="polite"
+                        className="mt-3 flex items-center gap-2 text-xs text-muted"
+                      >
+                        <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
                         {seeds.length > 0
                           ? "Reading your picks for extra tags…"
                           : "Reading the brief…"}

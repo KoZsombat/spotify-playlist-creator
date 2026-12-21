@@ -6,7 +6,8 @@ import { SignInButton } from "@/components/sign-in-button";
 import { listCreations } from "@/lib/creations";
 import { formatDate } from "@/lib/client-utils";
 import { getSession, getSpotifyAccessToken } from "@/lib/session";
-import { getMyPlaylists, SpotifyError } from "@/lib/spotify/client";
+import { accessiblePlaylists } from "@/lib/spotify/access";
+import { getMe, getMyPlaylists, SpotifyError } from "@/lib/spotify/client";
 import { toPlaylistSummary } from "@/lib/spotify/dto";
 import type { PlaylistSummaryDTO } from "@/lib/types";
 
@@ -20,13 +21,11 @@ export default async function PlaylistsPage() {
   const creations = await listCreations(user.id);
 
   let library: PlaylistSummaryDTO[] = [];
-  let libraryTotal: number | null = null;
   let error: string | null = null;
   try {
     const token = await getSpotifyAccessToken(user.id);
-    const page = await getMyPlaylists(token, { limit: 50 });
-    library = page.items.map(toPlaylistSummary);
-    libraryTotal = page.total;
+    const [me, page] = await Promise.all([getMe(token), getMyPlaylists(token, { limit: 50 })]);
+    library = accessiblePlaylists(page.items, me.id).map(toPlaylistSummary);
   } catch (cause) {
     error =
       cause instanceof SpotifyError
@@ -34,12 +33,7 @@ export default async function PlaylistsPage() {
         : "Could not load your Spotify library. Try signing in again.";
   }
 
-  const libraryCountLabel =
-    libraryTotal === null
-      ? null
-      : library.length < libraryTotal
-        ? `Showing ${library.length} of ${libraryTotal}`
-        : `${libraryTotal} ${libraryTotal === 1 ? "playlist" : "playlists"}`;
+  const libraryCountLabel = `${library.length} ${library.length === 1 ? "playlist" : "playlists"}`;
 
   return (
     <div className="space-y-10">
@@ -99,7 +93,9 @@ export default async function PlaylistsPage() {
         <div className="flex items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Spotify library</h2>
-            <p className="text-xs text-muted">Fetched live from Spotify.</p>
+            <p className="text-xs text-muted">
+              Playlists you own or collaborate on, fetched live from Spotify.
+            </p>
           </div>
           {libraryCountLabel ? (
             <span className="shrink-0 text-xs text-muted">{libraryCountLabel}</span>
@@ -115,9 +111,10 @@ export default async function PlaylistsPage() {
           </div>
         ) : library.length === 0 ? (
           <div className="mt-4 rounded-panel bg-surface p-6">
-            <p className="text-sm font-medium">No playlists found on this Spotify account.</p>
+            <p className="text-sm font-medium">No accessible playlists found.</p>
             <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">
-              Publish a playlist from Crate and it will appear in your Spotify library.
+              Only playlists you own or collaborate on appear here. Publish a playlist from Crate
+              and it will appear in your Spotify library.
             </p>
             <Link href="/create" className="btn-primary btn-sm mt-4 h-11 sm:h-9">
               New playlist

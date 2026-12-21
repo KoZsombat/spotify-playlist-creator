@@ -7,10 +7,12 @@ export function TrackRow({
   track,
   index,
   action,
+  showAlbum = true,
 }: {
   track: TrackDTO;
   index?: number;
   action?: ReactNode;
+  showAlbum?: boolean;
 }) {
   return (
     <div className="group flex items-center gap-2.5 rounded-control px-2 py-2 transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none sm:gap-3 sm:px-3">
@@ -56,7 +58,9 @@ export function TrackRow({
         </div>
         <p className="truncate text-xs text-muted">{track.artists}</p>
       </div>
-      <p className="hidden max-w-48 truncate text-xs text-muted md:block">{track.album}</p>
+      {showAlbum ? (
+        <p className="hidden max-w-48 truncate text-xs text-muted md:block">{track.album}</p>
+      ) : null}
       {track.year ? (
         <span className="hidden w-10 shrink-0 text-right font-mono text-xs tabular-nums text-muted sm:block">
           {track.year}
