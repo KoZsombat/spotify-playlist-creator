@@ -2,7 +2,7 @@
 
 Sign in with Spotify, set the playlist basics, describe the music in your own words, optionally
 add up to 200 tracks you already chose, let Smart match expand the brief and picks into similar
-artists, review the generated tracklist, and publish it to your account.
+artists, review the analyzed pick tags and generated tracklist, and publish it to your account.
 
 Built with Next.js 15 (App Router), Better Auth, Postgres, Tailwind v4 and Bun.
 
@@ -15,8 +15,10 @@ calls endpoints that are still available. Generation is search-driven:
 
 1. **Interpret** — a deterministic parser turns free text into intent: genres, moods, occasions,
    languages, decades, energy, popularity target, instrumental/clean filters, named artists and
-   vetoes (`no rock`, `nothing too upbeat`). An optional LLM pass refines the result when
-   `LLM_API_KEY` is set; any failure silently falls back to the local parser.
+   vetoes (`no rock`, `nothing too upbeat`). Picked tracks are analyzed too: the Review step shows
+   added tags under **From your picks** before Generate. With `LLM_API_KEY` the model reads pick
+   metadata; otherwise (or on any LLM failure) the local lexicon plus picked primary artists still
+   add tags.
 2. **Smart match** — on by default (toggle it off for local matching only), it expands the brief
    plus seed-track artists into similar artists. When `LLM_API_KEY` is configured it asks the
    OpenAI-compatible model for real artist names; otherwise (or on any LLM failure) it uses
@@ -24,12 +26,14 @@ calls endpoints that are still available. Generation is search-driven:
    timeout (at most 8s total), never throws, and degrades to no related artists.
 3. **Plan** — intent becomes up to 18 weighted Spotify queries. Prompt keywords are never sent as
    unquoted search text: genres and eras use `genre:`/`year:` field filters, seed and related
-   artists use `artist:`, and the only free text is a phrase the user explicitly quoted. A
-   generic catalog fallback runs only when the brief has no structured intent at all. Moods,
-   occasions, languages and instrumental are **not** sent to search — Spotify has no metadata for
-   them, so they shape the brief and Smart match instead. Search runs on a client-credentials
-   token with an explicit market (the requested language's home market, else `SPOTIFY_MARKET`,
-   default `US`), because a user token ignores `market` and ranks by the listener's country.
+   artists use `artist:`, and the only free text is a phrase the user explicitly quoted.
+   Pick-derived genres and quoted keywords join those criteria within the same caps, recomputed
+   server-side from `seedIds` during generation. A generic catalog fallback runs only when the
+   brief has no structured intent at all. Moods, occasions, languages and instrumental are **not**
+   sent to search — Spotify has no metadata for them, so they shape the brief, pick tags and
+   Smart match instead. Search runs on a client-credentials token with an explicit market (the
+   requested language's home market, else `SPOTIFY_MARKET`, default `US`), because a user token
+   ignores `market` and ranks by the listener's country.
 4. **Collect & score** — up to 100 catalog hits per query (Spotify caps a search at 10 results
    per page and 100 per query, so the client paginates with `offset`), scored on query-group
    agreement, seed/related-artist affinity and search rank. Track titles and artist names are
@@ -239,13 +243,13 @@ All routes require a Spotify session except `/api/auth/*`, `/api/sign-in/spotify
 | `/api/spotify/status`               | GET         | Diagnostic: deployed Client ID, redirect URI, credential validity, last OAuth callback outcome and the caller's session state |
 | `/api/health`                        | GET         | DB-aware health probe for Launchpad                       |
 | `/api/generate`                     | POST        | `{description, seedIds, includeSeeds, smart, limit}` → tracks + intent + engine + stats (incl. warnings) + match source |
-| `/api/interpret`                    | POST        | `{description}` → parsed intent only       |
+| `/api/interpret`                    | POST        | `{description, seedIds?}` → parsed intent with pick-derived tags |
 | `/api/tracks/search`                | GET         | `?q=` seed search                          |
 | `/api/library/playlists`            | GET         | Your Spotify playlists                     |
 | `/api/library/playlists/{id}`       | GET         | Tracks of one playlist (seed import)       |
 | `/api/library/liked`                | GET         | Liked songs (seed import)                  |
 | `/api/playlists`                    | GET / POST  | Local creations / create or append        |
-| `/api/playlists/{id}`               | GET/PATCH/DELETE | Detail, edit metadata, remove from library |
+| `/api/playlists/{id}`               | GET/PATCH/DELETE | Detail, edit metadata, remove from library (unfollow accepts Spotify's empty 200) |
 | `/api/playlists/{id}/tracks`        | POST/DELETE | Add or remove tracks                       |
 
 ## Layout
@@ -256,6 +260,7 @@ app/api/                 auth + generation + playlist endpoints
 components/              UI (wizard, seed picker, track rows, editor)
 lib/music/lexicon.ts     genre/mood/occasion vocabulary and search phrases
 lib/music/intent.ts      deterministic parser (pure, also runs in the browser for live chips)
+lib/music/pick-tags.ts   local pick tag extraction + intent evidence merge (shared by preview and generate)
 lib/music/llm.ts         optional OpenAI-compatible refinement + Smart match artist list
 lib/music/similar.ts     Smart match expansion (LLM → Deezer related-artist fallback, 4s per phase)
 lib/music/planner.ts     intent → weighted field-filtered search queries

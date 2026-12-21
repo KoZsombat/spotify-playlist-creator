@@ -50,10 +50,13 @@ Rules for secrets, auth, untrusted input and evidence in this repository.
 ## Outbound calls and degradation
 
 - Spotify client: retries dropped requests and rate limits, 5-minute in-memory search cache,
-  explicit `QUOTA_EXCEEDED` message, 401/403 remediation messages; `SpotifyError` mapped to HTTP
-  via `toHttpError`.
-- LLM interpretation and Smart match have failure isolation: missing key, timeout, bad JSON or
-  schema mismatch silently fall back to the deterministic parser / Deezer / `none`.
+  explicit `QUOTA_EXCEEDED` message, 401/403 remediation messages, and empty 2xx bodies (such as
+  `DELETE /me/library` returning 200) parse as `undefined`; `SpotifyError` mapped to HTTP via
+  `toHttpError`.
+- LLM interpretation, pick-tag analysis and Smart match have failure isolation: missing key,
+  timeout, bad JSON or schema mismatch silently fall back to the deterministic parser / local
+  pick tags / Deezer / `none`. Pick analysis sends at most the first 40 picks' name, artists and
+  album to the configured LLM and never sends Spotify tokens.
 - Smart match phases use `AbortSignal.timeout(4000)` each; requests never throw to the caller.
 - No retries or blanket catch-alls beyond these documented boundaries.
 
