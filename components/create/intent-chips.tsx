@@ -7,7 +7,10 @@ const ENERGY_LABEL = (energy: number) =>
   energy <= 0.3 ? "low energy" : energy <= 0.55 ? "mid energy" : "high energy";
 
 export function IntentChips({ intent }: { intent: Intent }) {
-  const positives = intent.evidence.filter((item) => item.kind !== "energy");
+  const positives = intent.evidence.filter(
+    (item) => item.kind !== "energy" && item.source !== "picks",
+  );
+  const picks = intent.evidence.filter((item) => item.kind !== "energy" && item.source === "picks");
   const exclusions = [
     ...intent.excludeTags.map((tag) => ({ label: tag, kind: "exclude" })),
     ...intent.excludeKeywords.map((keyword) => ({ label: keyword, kind: "exclude" })),
@@ -32,6 +35,19 @@ export function IntentChips({ intent }: { intent: Intent }) {
           )}
         </div>
       </div>
+
+      {picks.length > 0 ? (
+        <div>
+          <p className="text-xs font-medium text-muted">From your picks</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {picks.map((item, index) => (
+              <span key={`${item.kind}-${item.label}-${index}`} className="chip-accent">
+                {item.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {exclusions.length > 0 ? (
         <div>
