@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { PlaylistCard } from "@/components/playlist-card";
 import { SignInButton } from "@/components/sign-in-button";
 import { listCreations } from "@/lib/creations";
+import { fallbackCreatedPlaylists, reconcileCreatedPlaylists } from "@/lib/creations-view";
 import { formatDate } from "@/lib/client-utils";
 import { getSession, getSpotifyAccessToken } from "@/lib/session";
 import { accessiblePlaylists } from "@/lib/spotify/access";
-import { getMe, getMyPlaylists, SpotifyError } from "@/lib/spotify/client";
+import { getMe, getAllMyPlaylists, SpotifyError } from "@/lib/spotify/client";
 import { toPlaylistSummary } from "@/lib/spotify/dto";
 import type { PlaylistSummaryDTO } from "@/lib/types";
 
@@ -20,12 +21,15 @@ export default async function PlaylistsPage() {
 
   const creations = await listCreations(user.id);
 
+  let createdPlaylists = fallbackCreatedPlaylists(creations);
   let library: PlaylistSummaryDTO[] = [];
   let error: string | null = null;
   try {
     const token = await getSpotifyAccessToken(user.id);
-    const [me, page] = await Promise.all([getMe(token), getMyPlaylists(token, { limit: 50 })]);
-    library = accessiblePlaylists(page.items, me.id).map(toPlaylistSummary);
+    const [me, playlists] = await Promise.all([getMe(token), getAllMyPlaylists(token)]);
+    const accessible = accessiblePlaylists(playlists, me.id);
+    library = accessible.slice(0, 50).map(toPlaylistSummary);
+    createdPlaylists = reconcileCreatedPlaylists(creations, accessible);
   } catch (cause) {
     error =
       cause instanceof SpotifyError
@@ -33,7 +37,9 @@ export default async function PlaylistsPage() {
         : "Could not load your Spotify library. Try signing in again.";
   }
 
-  const libraryCountLabel = `${library.length} ${library.length === 1 ? "playlist" : "playlists"}`;
+  const libraryCountLabel = error
+    ? null
+    : `${library.length} ${library.length === 1 ? "playlist" : "playlists"}`;
 
   return (
     <div className="space-y-10">
@@ -60,10 +66,10 @@ export default async function PlaylistsPage() {
             <p className="text-xs text-muted">Every playlist this app created on your account.</p>
           </div>
           <span className="shrink-0 text-xs text-muted">
-            {creations.length} {creations.length === 1 ? "playlist" : "playlists"}
+            {createdPlaylists.length} {createdPlaylists.length === 1 ? "playlist" : "playlists"}
           </span>
         </div>
-        {creations.length === 0 ? (
+        {createdPlaylists.length === 0 ? (
           <div className="mt-4 rounded-panel bg-surface p-6">
             <p className="text-sm font-medium">No playlists created with Crate yet.</p>
             <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">
@@ -75,14 +81,15 @@ export default async function PlaylistsPage() {
           </div>
         ) : (
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            {creations.map((creation) => (
+            {createdPlaylists.map(({ id, createdAt, playlist }) => (
               <PlaylistCard
-                key={creation.id}
-                href={`/playlists/${creation.spotifyPlaylistId}`}
-                title={creation.title}
-                description={creation.description}
-                meta={`${creation.trackCount} tracks, ${formatDate(creation.createdAt)}`}
-                badge={creation.visibility}
+                key={id}
+                href={`/playlists/${playlist.id}`}
+                title={playlist.name}
+                description={playlist.description}
+                image={playlist.image}
+                meta={`${playlist.trackCount} tracks, ${formatDate(createdAt)}`}
+                badge={playlist.isPublic ? "Public" : "Private"}
               />
             ))}
           </div>

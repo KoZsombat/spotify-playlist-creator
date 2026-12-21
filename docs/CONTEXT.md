@@ -34,7 +34,7 @@ Next.js 15 App Router + React 19 + Tailwind v4 on Bun, Better Auth (Spotify OAut
 | `/api/auth/*` | GET/POST | Better Auth handler (`app/api/auth/[...all]/route.ts`, `lib/auth.ts`, `lib/oauth-debug.ts`) |
 | `/api/sign-in/spotify` | GET | Starts Spotify OAuth via server redirect; a plain link works without client JS (`app/api/sign-in/spotify/route.ts`) |
 | `/api/spotify/status` | GET | Public diagnostic: deployed Client ID/redirect URI, credential validity, last OAuth callback outcome, caller session state; never returns secrets (`app/api/spotify/status/route.ts`) |
-| `/dashboard` | page | Local creations overview (`app/(app)/dashboard/page.tsx`) |
+| `/dashboard`, `/playlists` | page | Creations reconciled against the live accessible Spotify library (`app/(app)/dashboard/page.tsx`, `app/(app)/playlists/page.tsx`) |
 | `/create` | page | 4-step wizard (`app/(app)/create/page.tsx`, `components/create/create-wizard.tsx`) |
 | `/playlists`, `/playlists/[playlistId]` | page | Local library and editor (`components/playlist-editor.tsx`) |
 | `/api/generate` | POST | `app/api/generate/route.ts` → `lib/music/generate-service.ts` → `interpret.ts`, `similar.ts`, `generate.ts` |
@@ -68,6 +68,9 @@ Then `docs/CONSTRAINTS.md`, `docs/security.md`, `docs/feature-map.md`, `docs/mis
 - Playlists request 10–200 tracks and accept up to 200 picks/seed tracks; narrow briefs can yield fewer with a warning. Followed
   playlists appear as metadata but cannot be used as a track source. Single-tenant per signed-in
   user; no admin surface.
+- "Created with Crate" and dashboard creations are reconciled against the live accessible Spotify
+  library: deleted or inaccessible playlists are hidden, duplicate local rows collapse by Spotify
+  id, and live name/description/visibility/track count/cover replace stale local copies.
 - The wizard draft (basics, brief, picks, generated result/tracks) persists in browser
   `localStorage` and restores on reload; publishing or resetting clears it. No tokens or secrets
   are stored there.
