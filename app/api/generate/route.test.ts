@@ -81,8 +81,14 @@ const getTracksMock = mock(
   },
 );
 const interpretMock = mock(
-  async (description: string): Promise<{ intent: Intent; engine: "llm" | "heuristic" }> => {
+  async (
+    description: string,
+    _deps?: unknown,
+    _seeds?: readonly SpotifyTrack[],
+  ): Promise<{ intent: Intent; engine: "llm" | "heuristic" }> => {
     void description;
+    void _deps;
+    void _seeds;
     return { intent: INTENT, engine: "heuristic" };
   },
 );
@@ -344,6 +350,9 @@ describe("POST /api/generate", () => {
     const body = (await response.json()) as GenerateResult;
     expect(body.engine).toBe("llm");
     expect(getTracksMock).toHaveBeenCalledWith("user-token", [SEED_ID]);
+    const interpretCall = interpretMock.mock.calls[0];
+    expect(interpretCall?.[0]).toBe("rainy synthwave");
+    expect(interpretCall?.[2]?.map((track) => track.id)).toEqual([SEED_ID]);
     const resolveCall = resolveMatchMock.mock.calls[0];
     expect(resolveCall?.[1].seeds.map((track) => track.id)).toEqual([SEED_ID]);
     const generateOptions = generateTracksMock.mock.calls[0]?.[0];
