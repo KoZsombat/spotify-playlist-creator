@@ -17,12 +17,11 @@ product-ui proof at 1440×900 and 390×844 per task; that proof is not in CI.
 
 ## Current coverage (honest)
 
-- 145 tests across 12 files (`bun test`): the 3 baseline music files (47 tests; remote main
-  added additive engine tests), 8 hardening test files (95 tests) covering `lib/http`,
-  `lib/spotify/market`, `lib/spotify/dto`, `lib/music/interpret`/`llm`, generate/health/library
-  playlists/playlists routes, and `lib/spotify/client.test.ts` (remote search cache/retry).
+- 165 tests across 16 files (`bun test`): the 3 baseline music files (47 tests) stay frozen while
+  additive tests cover `lib/http`, `lib/spotify/market`, `lib/spotify/dto`, `lib/music/interpret`,
+  pick tags, generate/health/library/playlists routes, and `lib/spotify/client.ts`.
 - No UI browser suite in CI; UI proof stays per-task with product-ui checks at 1440×900 and
   390×844. No route test yet for `/api/sign-in/spotify` or `/api/spotify/status`.
 - Route wrappers use Bun module mocks restored after each test; no test calls network or DB.
-- `lib/music/engine.test.ts` gained additive remote tests during the origin/main sync; the
-  hardening baseline hashes are recorded in `docs/specs/agent-workplace.log.md`.
+- `lib/music/engine.test.ts` keeps its baseline frozen tests; pick-tag and delete coverage live in
+  `lib/music/pick-tags.test.ts`, `lib/music/interpret.test.ts`, and the route tests.
