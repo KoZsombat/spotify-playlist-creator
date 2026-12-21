@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { getTracks, searchTracks, unfollowPlaylist } from "./client";
+import { getAllMyPlaylists, getTracks, searchTracks, unfollowPlaylist } from "./client";
 
 const realFetch = globalThis.fetch;
 
@@ -68,6 +68,40 @@ describe("Spotify track cache", () => {
 
     expect(calls).toBe(2);
     expect(seeds.map((item) => item.id)).toEqual([id]);
+  });
+
+  test("getAllMyPlaylists paginates the full library", async () => {
+    const playlist = (id: string) => ({
+      id,
+      name: id,
+      description: null,
+      public: false,
+      collaborative: false,
+      owner: { id: "me", display_name: "Me" },
+      images: null,
+    });
+    const urls: string[] = [];
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const offset = Number(new URL(url).searchParams.get("offset") ?? "0");
+      return json({
+        items: offset === 0 ? [playlist("a"), playlist("b")] : [playlist("c")],
+        total: 3,
+        next: null,
+        offset,
+        limit: 50,
+      });
+    }) as unknown as typeof fetch;
+
+    const playlists = await getAllMyPlaylists("token");
+
+    expect(playlists.map((item) => item.id)).toEqual(["a", "b", "c"]);
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain("limit=50");
+    expect(urls[0]).toContain("offset=0");
+    expect(urls[1]).toContain("offset=2");
   });
 
   test("unfollowPlaylist accepts a 200 response with an empty body", async () => {

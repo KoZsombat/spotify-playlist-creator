@@ -199,6 +199,19 @@ export async function getMyPlaylists(
   return spotifyFetch(token, "/me/playlists", { query: { limit, offset } });
 }
 
+export async function getAllMyPlaylists(token: string): Promise<SpotifyPlaylist[]> {
+  const limit = 50;
+  const playlists: SpotifyPlaylist[] = [];
+  let offset = 0;
+  while (true) {
+    const page = await getMyPlaylists(token, { limit, offset });
+    playlists.push(...page.items);
+    if (page.items.length === 0 || playlists.length >= page.total) break;
+    offset += page.items.length;
+  }
+  return playlists;
+}
+
 export async function getPlaylist(token: string, playlistId: string): Promise<SpotifyPlaylist> {
   return spotifyFetch(token, `/playlists/${playlistId}`);
 }
