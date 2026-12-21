@@ -38,6 +38,17 @@ const authOptions = {
       clientId: process.env.SPOTIFY_CLIENT_ID ?? "",
       clientSecret: process.env.SPOTIFY_CLIENT_SECRET ?? "",
       scope: SPOTIFY_SCOPES,
+      // Spotify can omit email for accounts without one even with
+      // user-read-email; Better Auth rejects such callbacks with
+      // email_not_found. Fall back to a deterministic non-deliverable address
+      // keyed by the Spotify user id. Account identity still uses the Spotify
+      // profile id via the provider's accountSubject.
+      mapProfileToUser(profile) {
+        const email = profile.email?.trim();
+        return {
+          email: email ? email : `spotify-${profile.id}@users.crate.invalid`,
+        };
+      },
     },
   },
   session: {

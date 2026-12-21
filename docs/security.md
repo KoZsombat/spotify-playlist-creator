@@ -22,6 +22,10 @@ Rules for secrets, auth, untrusted input and evidence in this repository.
   and `/api/health` requires a session.
 - `/api/sign-in/spotify` starts Better Auth's Spotify OAuth server-side and forwards its state/PKCE
   cookies; `onAPIError.errorURL` sends callback failures to `/?spotify_error=1`.
+- Spotify may omit `email` from `/v1/me` for accounts without one; `mapProfileToUser` in
+  `lib/auth.ts` maps those profiles to `spotify-<spotifyUserId>@users.crate.invalid` so Better Auth
+  does not reject the callback with `email_not_found`. The `.invalid` address is non-deliverable
+  and unique per Spotify account; account identity still comes from the Spotify profile id.
 - `/api/spotify/status` is a public diagnostic: it returns deployed Client ID (not secret),
   redirect URI, credential validity, the last OAuth callback status/location (never codes or
   tokens) and the caller's own session id/email only when their session cookie is present; the
